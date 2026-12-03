@@ -22,6 +22,8 @@ VOICE_ROOT = DATA_ROOT / "voice"
 DB_PATH = DATA_ROOT / "events.sqlite3"
 MAX_JSON_BYTES = 16 * 1024
 MAX_AUDIO_BYTES = 15 * 1024 * 1024
+PAIRING_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+PAIRING_CODE_LENGTH = 12
 
 DATA_ROOT.mkdir(parents=True, exist_ok=True)
 VOICE_ROOT.mkdir(parents=True, exist_ok=True)
@@ -38,6 +40,13 @@ def initialize_database() -> None:
                 file_name TEXT NOT NULL DEFAULT ''
             )"""
         )
+
+
+def normalize_pairing_code(value: str) -> str:
+    compact = "".join(character for character in value if not character.isspace() and character != "-").upper()
+    if len(compact) == PAIRING_CODE_LENGTH and all(character in PAIRING_ALPHABET for character in compact):
+        return compact
+    return value
 
 
 class RelayHandler(BaseHTTPRequestHandler):
@@ -58,7 +67,7 @@ class RelayHandler(BaseHTTPRequestHandler):
 
     def _authorized(self) -> bool:
         supplied = self.headers.get("X-Lab-Token", "")
-        if secrets.compare_digest(supplied, TOKEN):
+        if secrets.compare_digest(normalize_pairing_code(supplied), normalize_pairing_code(TOKEN)):
             return True
         self._json(401, {"error": "pairing token is missing or incorrect"})
         return False

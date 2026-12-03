@@ -5,6 +5,7 @@ An early Android Automotive edge-AI lab prototype. One Android app has **Remote 
 ## What works in the current code
 
 - The phone can host a token-paired HTTP relay while the app is open. The Mac/IVI emulator and phone need to be on the same reachable private Wi-Fi network.
+- The latest phone build displays a shorter 12-character pairing code in 4-4-4 groups. The Mac preview accepts it with or without hyphens and spaces.
 - The remote supports typed commands, Android speech recognition that sends recognized text, and deliberate start/stop M4A recording. Speech recognition may use an installed online service; `EXTRA_PREFER_OFFLINE` is a preference, not a guarantee of on-device recognition.
 - The IVI mode polls for commands, speaks prompts, recognizes a small set of destination and route-option phrases, and asks the driver to confirm a destination before handing it to Google Maps.
 - Google Maps receives navigation and allowlisted route-option intents. The assistant does not calculate routes itself and cannot guarantee Maps is installed or enabled on an AAOS image.
@@ -44,6 +45,8 @@ The Android 35 AAOS image is on the EVM, but the emulator has not booted it succ
 4. From the phone, use **Speak request** and say `navigate to Chennai`, or type that request and tap **Send request**. The Mac screen speaks the prompt and asks for confirmation. **Confirm & open Maps** opens Google Maps in a browser tab.
 
 This browser screen is a development preview, not an AAOS emulator. Speech input comes from the phone; browser text-to-speech speaks the IVI prompt. The Android app remains the AAOS target. The pairing token stays in Mac process memory and is not saved by the preview.
+
+See [USER_MANUAL.md](USER_MANUAL.md) for phone installation, EVM folder selection, the full Mac/phone connection steps, and troubleshooting.
 
 The Mac-hosted relay can be started from the repository root with:
 

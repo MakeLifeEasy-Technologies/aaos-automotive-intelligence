@@ -49,6 +49,7 @@ class MainActivity : Activity() {
     private var logView: TextView? = null
     private var endpointField: EditText? = null
     private var tokenField: EditText? = null
+    private var stopRelayButton: Button? = null
     private var commandField: EditText? = null
     private var destinationField: EditText? = null
     private var mapsAdapter: GoogleMapsAdapter? = null
@@ -95,13 +96,17 @@ class MainActivity : Activity() {
 
         endpointField = editText("Relay address", if (role == Role.IVI) "http://10.0.2.2:8765" else "http://192.168.1.10:8765")
         root.addView(endpointField)
-        tokenField = editText("Pairing token", "")
+        tokenField = editText("Pairing code (4-4-4)", "")
         root.addView(tokenField)
 
         if (role == Role.REMOTE) {
             root.addView(button("Select EVM folder") { selectUsbFolder() })
             root.addView(body(selectedDriveDescription()))
             root.addView(button("Start phone relay") { startPhoneRelay() })
+            stopRelayButton = button("Stop phone relay") { stopPhoneRelay() }.apply {
+                isEnabled = phoneRelayServer != null
+            }
+            root.addView(stopRelayButton)
             commandField = editText("Example: Where would you like to go?", "")
             root.addView(commandField)
             root.addView(button("Send request") { sendTextCommand() })
@@ -189,17 +194,25 @@ class MainActivity : Activity() {
             onStatus = { message -> mainHandler.post { appendStatus(message) } },
         )
         phoneRelayServer = server
+        stopRelayButton?.isEnabled = true
         endpointField?.setText("http://127.0.0.1:8765")
         tokenField?.setText(server.pairingToken)
         server.start()
         val addresses = server.localIpv4Addresses()
-        appendStatus("Phone relay token is ready.")
+        appendStatus("Pairing code: ${server.pairingToken} (type it with or without the hyphens).")
         if (addresses.isEmpty()) {
             appendStatus("No local IPv4 address found. Connect the phone to the same private Wi-Fi as the IVI.")
         } else {
             appendStatus("IVI relay address options: ${addresses.joinToString { "http://$it:8765" }}")
         }
         appendStatus("Keep this app open. IVI requests still require confirmation in this prototype.")
+    }
+
+    private fun stopPhoneRelay() {
+        phoneRelayServer?.stop()
+        phoneRelayServer = null
+        stopRelayButton?.isEnabled = false
+        appendStatus("Phone relay stopped.")
     }
 
     private fun listRemoteFiles() {

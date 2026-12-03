@@ -19,7 +19,7 @@ import java.net.ServerSocket
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.security.SecureRandom
-import java.util.Base64
+import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
@@ -360,8 +360,18 @@ class PhoneRelayServer(
         return parent
     }
 
-    private fun authorized(headers: Map<String, String>): Boolean =
-        headers["x-lab-token"]?.let { java.security.MessageDigest.isEqual(it.toByteArray(), token.toByteArray()) } == true
+    private fun authorized(headers: Map<String, String>): Boolean {
+        val supplied = headers["x-lab-token"] ?: return false
+        return java.security.MessageDigest.isEqual(
+            normalizePairingCode(supplied).toByteArray(StandardCharsets.US_ASCII),
+            normalizePairingCode(token).toByteArray(StandardCharsets.US_ASCII),
+        )
+    }
+
+    private fun normalizePairingCode(value: String): String {
+        val compact = value.filterNot { it.isWhitespace() || it == '-' }.uppercase(Locale.ROOT)
+        return if (compact.length == PAIRING_CODE_LENGTH && compact.all { it in PAIRING_ALPHABET }) compact else value
+    }
 
     private fun respondJson(output: java.io.OutputStream, status: Int, json: JSONObject) {
         val body = json.toString().toByteArray(StandardCharsets.UTF_8)
@@ -444,9 +454,11 @@ class PhoneRelayServer(
     }
 
     private fun newToken(): String {
-        val bytes = ByteArray(24)
-        SecureRandom().nextBytes(bytes)
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+        val random = SecureRandom()
+        val raw = buildString(PAIRING_CODE_LENGTH) {
+            repeat(PAIRING_CODE_LENGTH) { append(PAIRING_ALPHABET[random.nextInt(PAIRING_ALPHABET.length)]) }
+        }
+        return raw.chunked(4).joinToString("-")
     }
 
     private class RelayDatabase(context: Context) : SQLiteOpenHelper(context, "phone-relay.sqlite3", null, 1) {
@@ -489,5 +501,7 @@ class PhoneRelayServer(
         private const val MAX_HEADER_BYTES = 16 * 1024
         private const val MAX_JSON_BYTES = 16 * 1024
         private const val MAX_AUDIO_BYTES = 15 * 1024 * 1024
+        private const val PAIRING_CODE_LENGTH = 12
+        private const val PAIRING_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
     }
 }

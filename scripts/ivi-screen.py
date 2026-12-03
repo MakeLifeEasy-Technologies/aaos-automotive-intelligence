@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import errno
 import json
+import re
 import threading
 import time
 from collections import deque
@@ -16,6 +18,8 @@ from urllib.request import Request, urlopen
 
 HOST = "127.0.0.1"
 PORT = 8766
+PAIRING_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+PAIRING_CODE_LENGTH = 12
 PAGE = Path(__file__).with_name("ivi-screen.html")
 LOCK = threading.RLock()
 STATE = {
@@ -78,11 +82,16 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "AAOS-IVI-Preview/0.1"
 
     def log_message(self, fmt: str, *args: object) -> None:
-        # Do not log request headers; the phone pairing token is never printed.
-        super().log_message(fmt, *args)
+        # Avoid a noisy line for every browser poll. Never log headers or tokens.
+        if args and str(args[0]).startswith("POST /api/connect"):
+            super().log_message(fmt, *args)
 
     def do_GET(self) -> None:
         route = urlparse(self.path)
+        if route.path == "/favicon.ico":
+            self.send_response(204)
+            self.end_headers()
+            return
         if route.path == "/":
             try:
                 page = PAGE.read_bytes()
@@ -129,7 +138,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("invalid request size")
             payload = json.loads(self.rfile.read(length).decode("utf-8"))
             base_url = str(payload.get("base_url", "")).strip().rstrip("/")
-            token = str(payload.get("token", "")).strip()
+            token = normalize_pairing_code(str(payload.get("token", "")).strip())
             parsed = urlparse(base_url)
             if parsed.scheme != "http" or not parsed.hostname or parsed.port != 8765:
                 raise ValueError("Enter the phone address, for example http://192.168.1.20:8765")
@@ -151,7 +160,7 @@ class Handler(BaseHTTPRequestHandler):
                 })
             self.send_json(200, {"connected": True})
         except (ValueError, json.JSONDecodeError, URLError, TimeoutError, RuntimeError) as error:
-            self.send_json(400, {"error": str(error)[:240]})
+            self.send_json(400, {"error": connection_error_message(error)})
         except Exception as error:
             self.send_json(400, {"error": str(error)[:240]})
 
@@ -163,6 +172,23 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
+
+
+def normalize_pairing_code(value: str) -> str:
+    compact = re.sub(r"[\s-]", "", value).upper()
+    if len(compact) == PAIRING_CODE_LENGTH and all(char in PAIRING_ALPHABET for char in compact):
+        return compact
+    # Preserve legacy URL-safe tokens from older installed app builds.
+    return value
+
+
+def connection_error_message(error: Exception) -> str:
+    reason = error.reason if isinstance(error, URLError) else error
+    if isinstance(reason, (ConnectionRefusedError, OSError)) and getattr(reason, "errno", None) == errno.ECONNREFUSED:
+        return "Connection refused. On the phone, tap Start phone relay and use its exact http://IP:8765 address. Keep both devices on the same Wi-Fi."
+    if isinstance(error, TimeoutError) or isinstance(reason, TimeoutError):
+        return "Connection timed out. Check that both devices are on the same Wi-Fi and that the phone relay is still running."
+    return str(error)[:240]
 
 
 if __name__ == "__main__":
