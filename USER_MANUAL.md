@@ -28,12 +28,12 @@ The first microphone request appears when you use **Speak request** or start rec
 
 ## 3. Start the phone relay
 
-1. Connect the phone and Mac to the same private Wi‑Fi network. A phone hotspot is also suitable if both devices are connected to it.
+1. Connect the phone and Mac to the same private Wi‑Fi network.
 2. In the phone app’s **Remote control** screen, tap **Start phone relay**.
-3. Keep the app open. It displays one or more relay addresses and a short pairing code formatted like `8KFD-4M3Q-7W2V`.
-4. Use an address shown by the phone in the form `http://PHONE_IP:8765`. Do not use `127.0.0.1`, `10.0.2.2`, or the Mac’s address.
+3. Tap **Copy pairing info** and keep the app open. It copies the phone relay address and pairing code together.
+4. On the Mac IVI preview page, paste the copied line into **Paste pairing info copied from the phone**, then tap **Connect phone**.
 
-The latest app uses a 12-character code with unambiguous letters and digits. Type it with or without hyphens; the Mac preview ignores spaces and hyphens. Older APKs show a longer token—install the current APK from the EVM to get the short code.
+The latest app uses a 12-character code with unambiguous letters and digits. Older APKs do not have the copy button; install the current APK from the EVM to get it.
 
 ## 4. Open the IVI screen on the Mac
 
@@ -45,7 +45,7 @@ The latest app uses a 12-character code with unambiguous letters and digits. Typ
    ```
 
 2. Open **http://127.0.0.1:8766** in Safari or Chrome.
-3. Enter the phone relay address and short pairing code, then select **Connect phone**.
+3. Paste the pairing info copied from the phone, then select **Connect phone**.
 4. Wait for the screen to show **PHONE CONNECTED**.
 
 Keep the Terminal process running while you use the preview. The pairing code is held in memory and is not saved by the Mac preview.

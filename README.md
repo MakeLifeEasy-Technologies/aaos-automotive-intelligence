@@ -5,7 +5,7 @@ An early Android Automotive edge-AI lab prototype. One Android app has **Remote 
 ## What works in the current code
 
 - The phone can host a token-paired HTTP relay while the app is open. The Mac/IVI emulator and phone need to be on the same reachable private Wi-Fi network.
-- The latest phone build displays a shorter 12-character pairing code in 4-4-4 groups. The Mac preview accepts it with or without hyphens and spaces.
+- The latest phone build can copy the phone relay address and short pairing code together. Paste that single line into the Mac preview.
 - The remote supports typed commands, Android speech recognition that sends recognized text, and deliberate start/stop M4A recording. Speech recognition may use an installed online service; `EXTRA_PREFER_OFFLINE` is a preference, not a guarantee of on-device recognition.
 - The IVI mode polls for commands, speaks prompts, recognizes a small set of destination and route-option phrases, and asks the driver to confirm a destination before handing it to Google Maps.
 - Google Maps receives navigation and allowlisted route-option intents. The assistant does not calculate routes itself and cannot guarantee Maps is installed or enabled on an AAOS image.
@@ -19,8 +19,8 @@ This is a development prototype, not a production or safety-certified in-vehicle
 
 1. Build and install the APK on the phone and an AAOS emulator/device.
 2. On the phone, choose **Remote control**, connect the EVM, tap **Select EVM folder**, and select the `AAOS_LAB` root (or another writable folder). Grant the requested access.
-3. Tap **Start phone relay**. Keep the app open and note its local IP address and pairing token.
-4. On the IVI, choose **IVI display**, enter `http://<PHONE_IP>:8765` and the token, then tap **Start receiving requests**.
+3. Tap **Start phone relay**, then **Copy pairing info**. Keep the app open.
+4. On the Mac preview, paste the copied line and tap **Connect phone**. For the Android IVI app, use its **IVI display** mode and enter the phone relay address and pairing code there.
 5. Try a typed command such as `navigate to Chennai`, or tap **Speak request** on the phone. The IVI displays the parsed destination and asks for confirmation; tap **Start Google Maps navigation** to hand it to Maps. Test route phrases such as `avoid tolls` only while parked.
 6. Voice recording uses explicit **Start voice recording** and **Stop and send recording** actions. The recording is archived on the selected EVM. It is separate from **Speak request**, which uses Android SpeechRecognizer and sends text. The IVI does not transcribe uploaded M4A clips yet.
 
@@ -34,14 +34,14 @@ The app builds successfully as a debug APK using the included Gradle 8.7 wrapper
 
 The Android 35 AAOS image is on the EVM, but the emulator has not booted it successfully. For a Mac-screen phone-to-IVI demo, use the browser preview, which connects to the same phone relay:
 
-1. Keep the Galaxy app in **Remote control** mode and tap **Start phone relay**. Note its IP address and pairing token.
+1. Keep the phone app in **Remote control** mode and tap **Start phone relay**, then **Copy pairing info**.
 2. On the Mac, open Terminal at the project root and run:
 
    ```sh
    python3 scripts/ivi-screen.py
    ```
 
-3. Open `http://127.0.0.1:8766` in Safari or Chrome. Enter the phone relay address and pairing token, then connect. Keep both devices on the same private Wi-Fi network.
+3. Open `http://127.0.0.1:8766` in Safari or Chrome. Paste the copied pairing info and tap **Connect phone**. Keep both devices on the same private Wi-Fi network.
 4. From the phone, use **Speak request** and say `navigate to Chennai`, or type that request and tap **Send request**. The Mac screen speaks the prompt and asks for confirmation. **Confirm & open Maps** opens Google Maps in a browser tab.
 
 This browser screen is a development preview, not an AAOS emulator. Speech input comes from the phone; browser text-to-speech speaks the IVI prompt. The Android app remains the AAOS target. The pairing token stays in Mac process memory and is not saved by the preview.
@@ -65,3 +65,6 @@ The 64 GB EVM drive is exFAT and named `AAOS_LAB`. The current source snapshot a
 ```
 
 The script discovers the current disk identifier at runtime. Drive UUID metadata is intentionally kept off the public repository. Android access to the drive uses the phone's folder picker, not the Mac path.
+
+
+start with the ESP32-S3-BOX-3 for experimenting with voice, then shape the design into a handheld remote. Use Wi‑Fi to carry recorded voice and BLE for pairing or button controls. The current phone app and Mac preview don’t support either device yet, so buying one starts the hardware prototype phase; it won’t work with the IVI immediately.

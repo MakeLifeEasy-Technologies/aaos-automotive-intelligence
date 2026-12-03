@@ -3,6 +3,8 @@ package com.makelifeeasy.aaosremotelab
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.pm.PackageManager
 import android.media.MediaRecorder
 import android.net.Uri
@@ -50,6 +52,8 @@ class MainActivity : Activity() {
     private var endpointField: EditText? = null
     private var tokenField: EditText? = null
     private var stopRelayButton: Button? = null
+    private var copyPairingButton: Button? = null
+    private var pairingInfo = ""
     private var commandField: EditText? = null
     private var destinationField: EditText? = null
     private var mapsAdapter: GoogleMapsAdapter? = null
@@ -103,6 +107,10 @@ class MainActivity : Activity() {
             root.addView(button("Select EVM folder") { selectUsbFolder() })
             root.addView(body(selectedDriveDescription()))
             root.addView(button("Start phone relay") { startPhoneRelay() })
+            copyPairingButton = button("Copy pairing info") { copyPairingInfo() }.apply {
+                isEnabled = pairingInfo.isNotBlank()
+            }
+            root.addView(copyPairingButton)
             stopRelayButton = button("Stop phone relay") { stopPhoneRelay() }.apply {
                 isEnabled = phoneRelayServer != null
             }
@@ -199,18 +207,33 @@ class MainActivity : Activity() {
         tokenField?.setText(server.pairingToken)
         server.start()
         val addresses = server.localIpv4Addresses()
-        appendStatus("Pairing code: ${server.pairingToken} (type it with or without the hyphens).")
+        pairingInfo = addresses.firstOrNull()?.let { "http://$it:8765 | ${server.pairingToken}" }.orEmpty()
+        copyPairingButton?.isEnabled = pairingInfo.isNotBlank()
+        appendStatus("Pairing code: ${server.pairingToken}.")
         if (addresses.isEmpty()) {
             appendStatus("No local IPv4 address found. Connect the phone to the same private Wi-Fi as the IVI.")
         } else {
             appendStatus("IVI relay address options: ${addresses.joinToString { "http://$it:8765" }}")
+            appendStatus("Tap Copy pairing info, then paste the copied line into the Mac IVI page.")
         }
         appendStatus("Keep this app open. IVI requests still require confirmation in this prototype.")
+    }
+
+    private fun copyPairingInfo() {
+        if (pairingInfo.isBlank()) {
+            appendStatus("Start the phone relay first to create pairing info.")
+            return
+        }
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("AAOS IVI pairing info", pairingInfo))
+        appendStatus("Pairing info copied. Paste it into the Mac IVI page.")
     }
 
     private fun stopPhoneRelay() {
         phoneRelayServer?.stop()
         phoneRelayServer = null
+        pairingInfo = ""
+        copyPairingButton?.isEnabled = false
         stopRelayButton?.isEnabled = false
         appendStatus("Phone relay stopped.")
     }
