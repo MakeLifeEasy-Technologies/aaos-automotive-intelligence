@@ -70,6 +70,8 @@ The 64 GB capacity is a hard limit. Actual usable capacity is lower, and Android
 
 The product goal also includes a handheld remote that can accept the EVM drive through USB-C, capture a deliberate voice command, and communicate with the IVI over a local wireless network. The controller is a separate product component from the Mac development lab.
 
+The wireless-mouse analogy is useful for the interaction: pair a handheld controller with an IVI receiver, then use it without internet. A normal EVM pendrive is passive storage, though; unlike a mouse receiver, it has no radio, processor, pairing logic, or firmware. Wireless behavior must come from the phone or from a purpose-built active USB-C device.
+
 ```mermaid
 flowchart LR
     Drive["EVM USB-C drive\nmedia, selected data"]
@@ -83,11 +85,13 @@ flowchart LR
 
 ### First prototype
 
-- Use an Android phone as the controller prototype before designing custom remote hardware. The phone must support USB host/OTG for the chosen drive and expose its files through Android's document/storage APIs.
-- Pair the phone and IVI on a private local link. For the first lab demonstration, use a dedicated Wi-Fi access point or a phone hotspot if the IVI/emulator can join it reliably. Wi-Fi Direct is an alternative only after confirming support on both devices. Keep the transport behind an interface so the link can change later.
+- Use an Android phone as both the handheld remote and wireless bridge before designing custom hardware. Plug the EVM drive into the Samsung phone using its USB-C host/OTG capability; the app uses Android's document/storage APIs to select files. The phone captures push-to-talk audio and connects to the IVI over a private local network.
+- Pair the phone and IVI on a private local link. For the first lab demonstration, use a dedicated local Wi-Fi access point or a phone hotspot if the IVI/emulator can join it reliably. Wi-Fi Direct is an alternative only after confirming support on both devices. Keep the transport behind an interface so the link can change later. Use Wi-Fi for audio/media transfer; BLE can be evaluated for discovery or simple pairing controls.
 - The controller app provides an explicit push-to-talk control and visible recording state. It records only while the user holds/taps the control, then sends the short audio clip to the IVI over the local link. The IVI performs recognition and assistant routing locally when that capability is available. A later version may send a transcript instead if voice processing runs on the controller.
 - The IVI sends an allowlisted request for a selected media file; the controller serves only that selected file or approved folder. Do not expose the entire USB volume as an unauthenticated network share, and do not allow both devices to modify the same file concurrently.
 - Begin with typed commands and a test audio clip before live recording. Then validate push-to-talk capture, transfer interruption/retry, file access, pairing, and operation with internet disconnected.
+
+The current code uses a Mac-hosted relay because it is the simplest way to test both app modes while the IVI runs in an emulator. That relay is a development broker, not the final phone-to-IVI topology. After the app flow works, move the relay/file-serving role to the Samsung phone and test the IVI connecting directly over the phone's local Wi-Fi network.
 
 ### Link and privacy requirements
 
@@ -98,7 +102,11 @@ flowchart LR
 
 ### Dedicated remote is a later hardware milestone
 
-A custom remote can replace the phone after the interaction and wireless protocol are validated. It would need a USB-C host/data role for the pendrive, microphone and audio capture path, physical push-to-talk/stop controls, a local wireless radio, pairing/security support, and a power design. The exact hardware and operating system should be selected only after testing the phone-based prototype and confirming the IVI wireless interfaces.
+A custom remote can replace the phone after the interaction and wireless protocol are validated. It would need a USB-C host/data role for the pendrive, microphone and audio capture path, physical push-to-talk/stop controls, a local wireless radio, pairing/security support, and a power design.
+
+A direct-plug receiver/dongle is another possible product shape, but it must be an **active** device containing a processor, wireless radio, firmware, and either its own storage or a USB storage interface. The phone app would pair to that receiver and send commands/files to it; the receiver would communicate with the IVI over USB and/or a local wireless link. If the IVI and phone can both write to shared storage, a single-writer/locking design is required to prevent filesystem corruption. USB device roles, AAOS driver support, and mount permissions must be validated on the actual IVI before selecting this design. A passive pendrive alone cannot act as the wireless receiver.
+
+The exact hardware and operating system should be selected only after testing the phone-based prototype and confirming the IVI's USB and wireless interfaces.
 
 ## Filesystem and portability tradeoff
 
