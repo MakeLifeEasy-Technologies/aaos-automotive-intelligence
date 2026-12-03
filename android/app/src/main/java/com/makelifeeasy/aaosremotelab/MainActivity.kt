@@ -98,10 +98,14 @@ class MainActivity : Activity() {
             "The IVI receives requests, speaks prompts, and can hand a confirmed destination to Google Maps. This prototype does not control vehicle systems."
         }))
 
-        endpointField = editText("Relay address", if (role == Role.IVI) "http://10.0.2.2:8765" else "http://192.168.1.10:8765")
-        root.addView(endpointField)
-        tokenField = editText("Pairing code (4-4-4)", "")
-        root.addView(tokenField)
+        endpointField = null
+        tokenField = null
+        if (role == Role.IVI) {
+            endpointField = editText("Phone relay address", "http://10.0.2.2:8765")
+            root.addView(endpointField)
+            tokenField = editText("Phone pairing code", "")
+            root.addView(tokenField)
+        }
 
         if (role == Role.REMOTE) {
             root.addView(button("Select EVM folder") { selectUsbFolder() })
@@ -203,8 +207,6 @@ class MainActivity : Activity() {
         )
         phoneRelayServer = server
         stopRelayButton?.isEnabled = true
-        endpointField?.setText("http://127.0.0.1:8765")
-        tokenField?.setText(server.pairingToken)
         server.start()
         val addresses = server.localIpv4Addresses()
         pairingInfo = addresses.firstOrNull()?.let { "http://$it:8765 | ${server.pairingToken}" }.orEmpty()
