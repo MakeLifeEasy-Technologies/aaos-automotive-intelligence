@@ -37,10 +37,10 @@ flowchart LR
 
 ### Development host and storage
 
-- **Mac internal SSD:** Android Studio, Android SDK, emulator system images and AVD, Gradle caches, Python virtual environment, and active SQLite database. Keeping the emulator and build caches off the removable pen drive avoids filling it and reduces dependence on removable storage during builds and emulator runs.
-- **EVM drive:** source and documentation, versioned configuration, curated test inputs, selected model files that fit, exported APKs, and closed/checkpointed result databases or portable exports. Keep substantial free space; do not plan around the advertised 64 GB as fully usable capacity.
+- **Mac internal SSD:** macOS, Android Studio, host runtime, and active build/AVD state when exFAT limitations or performance make removable execution unreliable.
+- **EVM drive:** primary source workspace, portable Android SDK/AAOS image/AVD where validated, selected model files, datasets, logs, and exports. Keep substantial free space; do not plan around the advertised 64 GB as fully usable capacity.
 - **Filesystem choice:** use **exFAT** if the same drive must move between macOS and Windows/Android devices. Use **APFS** only if it is Mac-only. Formatting erases the drive, so identify it in Disk Utility/`diskutil list` and back up its contents before any format operation. The project setup must never guess a disk number or format automatically.
-- Treat the USB drive as removable storage: stop processes using it and eject it cleanly. Keep the live SQLite database on the Mac; export a consistent SQLite backup or JSONL/CSV results to the USB drive at checkpoints. This avoids depending on an active database transaction or WAL files surviving an unplug.
+- Treat the USB drive as removable storage: stop processes using it and eject it cleanly. Never remove it while the emulator, SDK manager, or a database is writing. Keep an active SQLite database on the phone/Mac and export closed backups or JSONL/CSV snapshots to USB; validate package and AVD behavior on exFAT before relying on drive execution.
 
 ### AAOS app
 
@@ -53,7 +53,7 @@ flowchart LR
 
 - The Kotlin app owns the conversation and orchestration. Speech recognition and text-to-speech sit behind interfaces so the first version can use available Android services, while an offline speech engine can be evaluated separately if the target device requires it.
 - Model output is treated as a **request proposal**, not as an executable command. A deterministic allowlist validates each requested action and its parameters before the app invokes navigation or media adapters. Unsupported, ambiguous, or safety-sensitive requests receive a clarification or refusal.
-- Provide a mock navigation adapter first. After selecting a navigation provider, connect destination and route-change requests through its documented intents/API. If this project is to become a navigation app itself, implement the applicable Car App Library navigation service/templates and navigation-intent support; that is a larger product scope than a voice UI prototype.
+- The first navigation adapter targets Google Maps using its documented Automotive intents for destinations and allowlisted route changes. The app asks the driver to confirm a parsed destination before opening Maps. Maps availability and intent behavior still need validation on the selected AAOS image and eventual Qualcomm board. If this project becomes a navigation app itself, implement the applicable Car App Library navigation service/templates and navigation-intent support; that is a larger product scope than a voice UI prototype.
 - Voice features should be hands-free, brief, interruptible, and limited while driving. Do not expose unrestricted text entry or distracting conversational flows while moving. Follow the applicable AAOS/OEM distraction and audio-focus rules.
 
 ### AI services and the meaning of “edge” in each phase
@@ -109,7 +109,7 @@ aaos-edge-lab/
 └── exports/                 # generated artifacts; not treated as source
 ```
 
-The EVM drive holds a portable copy of this project and selected `data/`/`exports/` artifacts. Android SDK/AVD and active runtime state stay on the Mac internal disk.
+The EVM drive is the intended primary portable workspace for source and artifacts. SDK/AVD execution is being attempted there; if exFAT causes runtime or performance problems, keep active runtime state on the Mac and sync durable source and data to the drive.
 
 ## 5. Delivery sequence and acceptance gates
 
@@ -117,7 +117,7 @@ The EVM drive holds a portable copy of this project and selected `data/`/`export
 2. **AAOS shell app:** create Kotlin project, boot one compatible AAOS emulator, and verify app launch, lifecycle, landscape layout, and logging.
 3. **Assistant interaction:** implement typed destination/command input first, then speech input/output behind interfaces. Verify clarifications and allowlist behavior with mock actions.
 4. **Local AI service:** add the host service, health/version endpoint, sensor fixture analysis, image inference, and optional local LLM. Verify offline behavior after setup downloads are complete.
-5. **Navigation adapter:** keep mock navigation until a map provider is selected; then verify destination and route-change intents/APIs supported by that provider.
+5. **Navigation adapter:** use the selected Google Maps intents, then verify destination and route-change behavior on the AAOS image and actual target board.
 6. **Persistence/export:** verify event schema migrations, SQLite checkpoint/backup, USB export, safe removal, and recovery after relaunch.
 7. **Target-board qualification:** obtain Qualcomm board/SoC, AAOS/vendor image, SDK/API, NPU runtime/delegate, navigation provider, and OEM VHAL contract. Re-run functional and performance validation on that target before describing the system as in-vehicle edge AI.
 

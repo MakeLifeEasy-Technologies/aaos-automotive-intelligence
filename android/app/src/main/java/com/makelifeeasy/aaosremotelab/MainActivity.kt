@@ -2,12 +2,19 @@ package com.makelifeeasy.aaosremotelab
 
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.MediaRecorder
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.DocumentsContract
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
@@ -21,28 +28,47 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.Locale
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var recorder: MediaRecorder? = null
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var textToSpeech: TextToSpeech? = null
     private var recordingFile: File? = null
+    private var phoneRelayServer: PhoneRelayServer? = null
+    private var selectedDriveUri: Uri? = null
     private var recordingRequested = false
+    private var speechRequested = false
+    private var speechReady = false
+    private var pendingSpeech: String? = null
     private var polling = false
     private var lastEventId = 0
     private var logView: TextView? = null
     private var endpointField: EditText? = null
     private var tokenField: EditText? = null
     private var commandField: EditText? = null
+    private var destinationField: EditText? = null
+    private var mapsAdapter: GoogleMapsAdapter? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        selectedDriveUri = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+            .getString(KEY_DRIVE_TREE_URI, null)?.let(Uri::parse)
         showHome()
     }
 
     override fun onDestroy() {
         polling = false
+        phoneRelayServer?.stop()
+        phoneRelayServer = null
+        speechRecognizer?.destroy()
+        speechRecognizer = null
+        textToSpeech?.stop()
+        textToSpeech?.shutdown()
+        textToSpeech = null
         stopRecorder(deleteFile = true)
         executor.shutdownNow()
         super.onDestroy()
@@ -62,9 +88,9 @@ class MainActivity : Activity() {
         val root = column()
         root.addView(title(if (role == Role.REMOTE) "Phone remote" else "IVI display"))
         root.addView(body(if (role == Role.REMOTE) {
-            "Enter the Mac relay address and pairing token. The remote sends typed requests or a push-to-talk recording."
+            "Use typed requests or speech recognition. Start the phone relay to connect the IVI directly over local Wi-Fi."
         } else {
-            "The IVI display receives requests from the paired remote. This prototype displays them; it does not start navigation or control the vehicle."
+            "The IVI receives requests, speaks prompts, and can hand a confirmed destination to Google Maps. This prototype does not control vehicle systems."
         }))
 
         endpointField = editText("Relay address", if (role == Role.IVI) "http://10.0.2.2:8765" else "http://192.168.1.10:8765")
@@ -73,13 +99,23 @@ class MainActivity : Activity() {
         root.addView(tokenField)
 
         if (role == Role.REMOTE) {
+            root.addView(button("Select EVM folder") { selectUsbFolder() })
+            root.addView(body(selectedDriveDescription()))
+            root.addView(button("Start phone relay") { startPhoneRelay() })
             commandField = editText("Example: Where would you like to go?", "")
             root.addView(commandField)
             root.addView(button("Send request") { sendTextCommand() })
             root.addView(button("Start voice recording") { requestRecordingPermissionAndStart() })
             root.addView(button("Stop and send recording") { finishRecordingAndUpload() })
+            root.addView(button("Speak request") { requestSpeechPermissionAndStart() })
         } else {
+            mapsAdapter = GoogleMapsAdapter(this)
+            root.addView(button("Ask where to go") { speak("Where would you like to go today?") })
+            destinationField = editText("Confirm destination before navigating", "")
+            root.addView(destinationField)
+            root.addView(button("Start Google Maps navigation") { navigateToConfirmedDestination() })
             root.addView(button("Start receiving requests") { startPolling() })
+            root.addView(button("List files from remote USB") { listRemoteFiles() })
         }
         root.addView(button("Back") { polling = false; showHome() })
         root.addView(body("Status appears below. Keep the phone and Mac on the same trusted local Wi-Fi network."))
@@ -106,6 +142,85 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun selectUsbFolder() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQUEST_USB_FOLDER)
+        } catch (error: Exception) {
+            appendStatus("Could not open Android's folder picker: ${error.message ?: "unknown error"}")
+        }
+    }
+
+    @Deprecated("The prototype uses the platform document picker callback.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_USB_FOLDER || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        try {
+            val grantFlags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            contentResolver.takePersistableUriPermission(uri, grantFlags)
+            selectedDriveUri = uri
+            getSharedPreferences(PREFERENCES, MODE_PRIVATE).edit()
+                .putString(KEY_DRIVE_TREE_URI, uri.toString())
+                .apply()
+            appendStatus("Selected USB folder: ${DocumentsContract.getTreeDocumentId(uri)}")
+        } catch (error: Exception) {
+            appendStatus("Could not keep access to that folder: ${error.message ?: "permission error"}")
+        }
+    }
+
+    private fun selectedDriveDescription(): String = try {
+        selectedDriveUri?.let { "Selected folder: ${DocumentsContract.getTreeDocumentId(it)}" }
+            ?: "No USB folder selected. Connect the EVM drive to this phone, then choose its music/data folder."
+    } catch (_: Exception) {
+        "The previously selected USB folder is no longer available. Connect the drive and select it again."
+    }
+
+    private fun startPhoneRelay() {
+        phoneRelayServer?.stop()
+        val server = PhoneRelayServer(
+            context = this,
+            selectedTree = { selectedDriveUri },
+            onStatus = { message -> mainHandler.post { appendStatus(message) } },
+        )
+        phoneRelayServer = server
+        endpointField?.setText("http://127.0.0.1:8765")
+        tokenField?.setText(server.pairingToken)
+        server.start()
+        val addresses = server.localIpv4Addresses()
+        appendStatus("Phone relay token is ready.")
+        if (addresses.isEmpty()) {
+            appendStatus("No local IPv4 address found. Connect the phone to the same private Wi-Fi as the IVI.")
+        } else {
+            appendStatus("IVI relay address options: ${addresses.joinToString { "http://$it:8765" }}")
+        }
+        appendStatus("Keep this app open. IVI requests still require confirmation in this prototype.")
+    }
+
+    private fun listRemoteFiles() {
+        runRequest("GET", "/api/files", null, null) { response ->
+            try {
+                val files = JSONObject(response).optJSONArray("files") ?: JSONArray()
+                if (files.length() == 0) {
+                    appendStatus("Remote USB folder is empty or has no direct child files.")
+                    return@runRequest
+                }
+                for (index in 0 until files.length()) {
+                    val file = files.getJSONObject(index)
+                    val kind = if (file.optString("mime_type") == "vnd.android.document/directory") "folder" else "file"
+                    appendStatus("$kind: ${file.optString("name")} (${file.optString("size", "size unknown")} bytes)")
+                }
+            } catch (error: Exception) {
+                appendStatus("Could not read the USB file list: ${error.message}")
+            }
+        }
+    }
+
     private fun requestRecordingPermissionAndStart() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             recordingRequested = true
@@ -115,12 +230,159 @@ class MainActivity : Activity() {
         beginRecording()
     }
 
+    private fun requestSpeechPermissionAndStart() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            speechRequested = true
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_SPEECH_PERMISSION)
+            return
+        }
+        startSpeechRecognition()
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_AUDIO_PERMISSION && recordingRequested) {
             recordingRequested = false
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) beginRecording()
             else appendStatus("Microphone permission was not granted.")
+        } else if (requestCode == REQUEST_SPEECH_PERMISSION && speechRequested) {
+            speechRequested = false
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) startSpeechRecognition()
+            else appendStatus("Microphone permission was not granted.")
+        }
+    }
+
+    private fun startSpeechRecognition() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            appendStatus("No speech recognition service is installed on this phone.")
+            return
+        }
+        speechRecognizer?.destroy()
+        val onDeviceAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+        speechRecognizer = if (onDeviceAvailable) {
+            SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+        } else {
+            SpeechRecognizer.createSpeechRecognizer(this)
+        }
+        speechRecognizer?.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) {
+                appendStatus(if (onDeviceAvailable) "On-device recognition is listening…" else "Speech service is listening; offline support depends on installed language data…")
+            }
+            override fun onBeginningOfSpeech() = Unit
+            override fun onRmsChanged(rmsdB: Float) = Unit
+            override fun onBufferReceived(buffer: ByteArray?) = Unit
+            override fun onEndOfSpeech() { appendStatus("Processing speech…") }
+            override fun onError(error: Int) { appendStatus("Speech recognition failed (code $error). You can type the request instead.") }
+            override fun onResults(results: Bundle?) {
+                val transcript = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()
+                if (transcript.isNullOrEmpty()) {
+                    appendStatus("No speech was recognized.")
+                    return
+                }
+                commandField?.setText(transcript)
+                appendStatus("Recognized: $transcript")
+                sendTextCommand()
+            }
+            override fun onPartialResults(partialResults: Bundle?) = Unit
+            override fun onEvent(eventType: Int, params: Bundle?) = Unit
+        })
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Say a destination or route change")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        }
+        try {
+            speechRecognizer?.startListening(intent)
+        } catch (error: Exception) {
+            appendStatus("Could not start speech recognition: ${error.message ?: "unknown error"}")
+        }
+    }
+
+    private fun navigateToConfirmedDestination() {
+        val destination = destinationField?.text?.toString()?.trim().orEmpty()
+        if (destination.isBlank()) {
+            appendStatus("Enter or speak a destination before starting navigation.")
+            speak("Please tell me where you would like to go.")
+            return
+        }
+        when (mapsAdapter?.navigateTo(destination)) {
+            GoogleMapsAdapter.Result.LAUNCHED -> {
+                appendStatus("Opened Google Maps for: $destination")
+                speak("Opening Google Maps for $destination.")
+            }
+            GoogleMapsAdapter.Result.MAPS_UNAVAILABLE -> {
+                appendStatus("Google Maps for Automotive is not available on this IVI image.")
+                speak("Google Maps is not available on this screen.")
+            }
+            GoogleMapsAdapter.Result.INVALID_DESTINATION -> appendStatus("Destination is empty or too long.")
+            else -> appendStatus("Google Maps could not be opened.")
+        }
+    }
+
+    private fun handleRemoteRequest(text: String) {
+        appendStatus("Remote request: $text")
+        val destination = extractDestination(text)
+        if (destination != null) {
+            destinationField?.setText(destination)
+            appendStatus("Please confirm the destination, then tap Start Google Maps navigation.")
+            speak("I heard $destination. Please confirm before I start navigation.")
+            return
+        }
+
+        val normalized = text.trim().lowercase(Locale.ROOT)
+        val routeChange = when (normalized) {
+            "avoid tolls", "avoid toll roads" -> GoogleMapsAdapter.RouteChange.AVOID_TOLLS
+            "allow tolls", "allow toll roads" -> GoogleMapsAdapter.RouteChange.ALLOW_TOLLS
+            "avoid highways", "avoid highway" -> GoogleMapsAdapter.RouteChange.AVOID_HIGHWAYS
+            "allow highways", "allow highway" -> GoogleMapsAdapter.RouteChange.ALLOW_HIGHWAYS
+            "avoid ferries", "avoid ferry" -> GoogleMapsAdapter.RouteChange.AVOID_FERRIES
+            "allow ferries", "allow ferry" -> GoogleMapsAdapter.RouteChange.ALLOW_FERRIES
+            "stop navigation", "end navigation" -> GoogleMapsAdapter.RouteChange.EXIT_NAVIGATION
+            else -> null
+        }
+        if (routeChange != null) {
+            when (mapsAdapter?.changeRoute(routeChange)) {
+                GoogleMapsAdapter.Result.LAUNCHED -> {
+                    appendStatus(routeChange.spokenConfirmation)
+                    speak(routeChange.spokenConfirmation)
+                }
+                GoogleMapsAdapter.Result.MAPS_UNAVAILABLE -> {
+                    appendStatus("Google Maps is not available for this route change.")
+                    speak("Google Maps is not available right now.")
+                }
+                else -> appendStatus("Could not apply that route change.")
+            }
+        } else {
+            appendStatus("This request is not supported yet. Try a destination or a route option.")
+            speak("I can help with a destination or route options such as avoiding tolls.")
+        }
+    }
+
+    private fun extractDestination(text: String): String? {
+        val match = Regex("^(?:navigate to|take me to|go to|directions to)\\s+(.+)$", RegexOption.IGNORE_CASE)
+            .find(text.trim()) ?: return null
+        return match.groupValues.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() && it.length <= 200 }
+    }
+
+    private fun speak(text: String) {
+        pendingSpeech = text
+        if (textToSpeech == null) {
+            textToSpeech = TextToSpeech(this) { status ->
+                speechReady = status == TextToSpeech.SUCCESS
+                if (speechReady) textToSpeech?.setLanguage(Locale.getDefault())
+                val pending = pendingSpeech
+                pendingSpeech = null
+                if (speechReady && pending != null) {
+                    textToSpeech?.speak(pending, TextToSpeech.QUEUE_FLUSH, null, "assistant-prompt")
+                } else if (!speechReady) {
+                    appendStatus("Text-to-speech is unavailable on this Android image.")
+                }
+            }
+        } else if (speechReady) {
+            textToSpeech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "assistant-prompt")
         }
     }
 
@@ -207,15 +469,19 @@ class MainActivity : Activity() {
             try {
                 val response = JSONObject(request(config, "GET", "/api/events?after_id=$encoded", null, null))
                 val events: JSONArray = response.optJSONArray("events") ?: JSONArray()
-                val messages = ArrayList<String>()
+                val received = ArrayList<Pair<String, String>>()
                 for (index in 0 until events.length()) {
                     val event = events.getJSONObject(index)
                     lastEventId = maxOf(lastEventId, event.optInt("id", lastEventId))
                     val kind = event.optString("kind", "event")
                     val content = if (kind == "voice") "Voice recording received: ${event.optString("file_name")}" else event.optString("content")
-                    messages.add("$kind: $content")
+                    received.add(kind to content)
                 }
-                if (messages.isNotEmpty()) mainHandler.post { messages.forEach(::appendStatus) }
+                if (received.isNotEmpty()) mainHandler.post {
+                    received.forEach { (kind, content) ->
+                        if (kind == "text") handleRemoteRequest(content) else appendStatus("$kind: $content")
+                    }
+                }
             } catch (error: Exception) {
                 mainHandler.post { appendStatus("Relay check failed: ${error.message}") }
             } finally {
@@ -303,7 +569,7 @@ class MainActivity : Activity() {
         hint = hintText
         setText(initial)
         textSize = 16f
-        singleLine = true
+        setSingleLine(true)
         setPadding(12, 10, 12, 10)
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             bottomMargin = 8
@@ -325,6 +591,10 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQUEST_AUDIO_PERMISSION = 1001
+        private const val REQUEST_USB_FOLDER = 1002
+        private const val REQUEST_SPEECH_PERMISSION = 1003
         private const val POLL_INTERVAL_MS = 1200L
+        private const val PREFERENCES = "remote_lab"
+        private const val KEY_DRIVE_TREE_URI = "drive_tree_uri"
     }
 }

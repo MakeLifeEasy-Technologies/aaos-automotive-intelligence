@@ -1,5 +1,17 @@
 # Local relay data can contain voice recordings.
 .runtime/
+__pycache__/
+.pytest_cache/
+*.m4a
+*.wav
+*.mp3
+*.gguf
+*.tflite
+*.litertlm
+
+# Per-device enrollment and generated credentials/metadata.
+/config/device-info.json
+/config/volume.uuid
 
 # Android/Gradle outputs and machine-local SDK configuration.
 .gradle/

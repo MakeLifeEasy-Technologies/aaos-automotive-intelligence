@@ -1,9 +1,9 @@
 # EVM Drive-First AAOS Lab — Requirements and Architecture
 
-**Purpose:** Record the requested portable setup before implementing drive setup scripts.  
+**Purpose:** Record the portable AAOS lab setup and remaining validation.  
 **Host:** MacBook Air M1, 16 GB RAM  
 **Drive:** EVM 64 GB USB-C  
-**Status:** Requirements captured; disk format and device identity must be verified before setup.
+**Status:** Drive formatted and enrolled; source, SDK, AAOS image, AVD, and debug APK are on the EVM. The APK compiles. AVD boot, phone USB access, models, and end-to-end behavior still need validation.
 
 ## What I understood
 
@@ -11,7 +11,7 @@ The EVM pendrive should be the persistent home of the AAOS Edge AI lab. When it 
 
 - Keep the project source, configuration, Android SDK packages, AAOS emulator/AVD data, AI models, Python environment, datasets, database, logs, APKs, and scripts on the EVM drive wherever the host operating system permits.
 - Use `diskutil` at launch to identify and validate the mounted EVM volume. Environment variables should be populated from the currently mounted volume, rather than relying on a hard-coded `/dev/diskN` identifier.
-- Provide a simple, repeatable launcher that checks the drive and required components, sets paths, and starts the lab. In this project, “plug and play” means **connect the drive, launch one entry point, and receive clear diagnostics**.
+- Provide a simple, repeatable launcher that checks the drive and required components, sets paths, and starts the lab. In this project, “plug and play” means **connect the drive, launch one entry point, and receive clear diagnostics**. The environment loader exists; a full launcher is still to be implemented.
 - Preserve data between sessions and avoid formatting or deleting anything automatically.
 
 The Mac still supplies macOS, CPU/GPU, USB drivers, and any host applications that cannot safely or practically run from removable storage. This is a drive-first setup, not a claim that the USB drive alone is a bootable Mac or Android development computer.
@@ -36,7 +36,7 @@ Environment variables to populate after validation:
 | `AAOS_DATA_ROOT` | Databases, logs, datasets, and exports on the drive |
 | `AAOS_PYTHON_ENV` | Python environment path on the drive, if validated for the chosen filesystem/runtime |
 
-The setup script may run read-only inventory commands such as `diskutil list external physical` and `diskutil info /Volumes/AAOS_LAB`. It must stop if the expected volume is missing, the UUID does not match, or the detected filesystem is not the configured one. It must never infer a disk to erase from a sample device number.
+The current `scripts/load-aaos-env.sh` performs read-only `diskutil info` checks against the mounted volume. It stops if the expected volume is missing, the UUID does not match, or the detected filesystem is not exFAT. It exports the current device identifier as informational/runtime state; it does not rely on the identifier remaining the same after reconnecting. It never formats a disk.
 
 ## Proposed drive layout
 
@@ -91,7 +91,7 @@ flowchart LR
 - The IVI sends an allowlisted request for a selected media file; the controller serves only that selected file or approved folder. Do not expose the entire USB volume as an unauthenticated network share, and do not allow both devices to modify the same file concurrently.
 - Begin with typed commands and a test audio clip before live recording. Then validate push-to-talk capture, transfer interruption/retry, file access, pairing, and operation with internet disconnected.
 
-The current code uses a Mac-hosted relay because it is the simplest way to test both app modes while the IVI runs in an emulator. That relay is a development broker, not the final phone-to-IVI topology. After the app flow works, move the relay/file-serving role to the Samsung phone and test the IVI connecting directly over the phone's local Wi-Fi network.
+The Mac-hosted relay remains a fallback for emulator development. The Android app now also contains a phone-hosted relay and USB Storage Access Framework folder selection/list/download endpoints. Those paths still need an Android build and validation on the Samsung phone; the final topology is the phone hosting the relay and sharing selected EVM files with the IVI over local Wi-Fi.
 
 ### Link and privacy requirements
 
@@ -112,11 +112,11 @@ The exact hardware and operating system should be selected only after testing th
 
 There is no single filesystem choice that makes the complete development runtime equally portable across macOS, Windows, and Android:
 
-- **APFS** is the preferred choice for a Mac-only drive-first lab, especially for executable tools, virtual environments, caches, and databases. Other platforms may not read/write it natively.
-- **exFAT** is useful for exchanging files across platforms, but executable tools, Python virtual environments, permissions, symlinks, and active database workloads can behave differently from a Mac filesystem. A full Android SDK/emulator toolchain on exFAT must be validated before treating it as supported.
+- **APFS** is the preferred choice for a Mac-only runtime, especially for executable tools, virtual environments, caches, and databases. Other platforms may not read/write it natively.
+- **exFAT** was selected for this EVM because it must move between the Mac and Android phone. Executable tools, Python virtual environments, permissions, symlinks, and active database workloads can behave differently from a Mac filesystem. Although the SDK and image installed, the AVD's first boot stalled in storage I/O; the drive is not yet validated for active emulator state.
 - Android applications that access a USB drive must use Android's supported storage access APIs and device permissions; they cannot assume the Mac path `/Volumes/AAOS_LAB` or direct POSIX access.
 
-For the stated Mac development lab, the default implementation target is **APFS and Mac-only operation**. If direct Android/Windows access to the same drive is a requirement, that is a different supported configuration and must be verified before formatting. The EVM drive must be backed up first; any formatting action is manual and must use the device identifier verified from the user's own `diskutil` output.
+The current implementation keeps durable source and APKs on exFAT and will use the Mac's internal APFS disk for emulator state if exFAT prevents reliable booting. Reformatting the EVM is not part of this workflow.
 
 ## What “plug and play” can mean on macOS
 
@@ -151,14 +151,16 @@ No background auto-run, silent disk formatting, or silent dependency/model downl
 1. Read-only host and drive inventory: macOS version, internal/USB free space, `diskutil list external physical`, and `diskutil info` for the mounted EVM volume.
 2. Confirm volume identity, backup status, and filesystem choice. Do not format until these are known.
 3. Create a non-destructive initializer that makes the directory layout and writes a config manifest with the enrolled volume UUID.
-4. Build and verify the dynamic environment loader using `diskutil info`; verify it refuses a wrong or absent volume.
+4. Build and verify the dynamic environment loader using `diskutil info`; verify it refuses a wrong or absent volume. This loader is implemented and was verified against the enrolled EVM volume.
 5. Install SDK components and one AAOS emulator image onto the drive; boot and relaunch the emulator after unplug/reconnect.
 6. Add the Kotlin application, local AI service, selected model(s), and persistent database one component at a time, checking free space at each step.
 7. Add a one-entry launch/stop workflow, offline run, database persistence, and safe-eject verification.
 
-## Not yet verified
+## Current state and validation limits
 
-- The EVM drive is not currently identified by this environment. A previous `diskutil` attempt failed because the DiskManagement framework was unavailable, so no mount state, UUID, filesystem, or free-space value is known here.
-- No capacity estimate in this document guarantees that all desired SDK packages, emulator images, Python packages, vision weights, and a local LLM fit on the drive. Inventory actual package/model sizes before downloading.
-- This file records the intended behavior. It does not format the EVM drive or claim a working plug-and-play launcher exists yet.
-- The remote-control concept is an architecture proposal; no phone controller, wireless protocol, voice capture, or custom remote has been implemented or validated yet.
+- The EVM device was identified as the 61.9 GB removable USB disk, formatted as exFAT, and mounted as `/Volumes/AAOS_LAB`. The drive has a new UUID enrolled in `config/volume.uuid`; full disk metadata is kept locally in `config/device-info.json` and must not be committed publicly.
+- The portable directory layout, current project source, and debug APK are on the drive. The Android 35 AAOS image is installed there. Local AI models, Python environment, and one-command full lab launcher are not installed/complete yet.
+- No capacity estimate guarantees all desired SDK packages, emulator images, Python packages, vision weights, and a local LLM fit. Check actual package/model sizes before downloading.
+- The Android remote prototype includes typed and speech-recognized commands, deliberate audio capture, a phone-hosted relay, Google Maps intents, and USB folder browsing/serving. A debug APK compiled successfully on 2026-12-03 with a temporary ARM64 JDK 17 and Gradle 8.7. It has not been installed on a phone or AAOS emulator. The Samsung device is not connected to ADB.
+- Android command-line tools, platform tools, build tools, emulator 37.3.10, Android 35, and an Android 35 Automotive ARM64 Play Store image are installed under `/Volumes/AAOS_LAB/android-sdk`. AVD `AAOS_LAB_API35` is stored under `/Volumes/AAOS_LAB/android-user/avd`. Its first boot stalled in storage I/O on exFAT and never registered with ADB; keep source/APK on EVM but validate runtime state on APFS before relying on emulator execution from the drive. Android Studio remains version 2020.3.
+- The USB folder picker requires the EVM drive to be connected to the Samsung phone for actual validation. The drive is currently connected to the Mac.
