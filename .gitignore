@@ -1,0 +1,10 @@
+# Local relay data can contain voice recordings.
+.runtime/
+
+# Android/Gradle outputs and machine-local SDK configuration.
+.gradle/
+**/build/
+local.properties
+
+# macOS metadata
+.DS_Store

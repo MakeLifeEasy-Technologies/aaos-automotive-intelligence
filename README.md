@@ -28,10 +28,10 @@ The IVI emulator uses `http://10.0.2.2:8765` to reach a server on the Mac host. 
 
 ## Android project status
 
-Open `android/` in Android Studio to build/install the app. The current Mac has Android Studio 2020.3 and no AAOS system image installed. Upgrade Android Studio before Gradle sync, then install an AAOS ARM64 emulator image in SDK Manager and create an Automotive AVD. The existing Android SDK directory should remain on the Mac for now; moving it to the EVM drive is a later storage-setup step.
+Open `android/` in a current Android Studio to build/install the app. This Mac currently has Android Studio 2020.3 and no AAOS system image installed. Upgrade Android Studio before Gradle sync, then install an AAOS ARM64 emulator image in SDK Manager and create an Automotive AVD. The drive-first target is to place the SDK, AVD, build caches, models, and persistent data on the EVM drive; that relocation is not implemented yet. For the first app build, the already installed SDK remains on the Mac until the EVM volume is safely identified and prepared.
 
 The app includes development-only cleartext HTTP so it can reach the local relay. Do not use this manifest setting for a released app. Audio is recorded only after tapping **Start voice recording**, and it is uploaded only after tapping **Stop and send recording**.
 
 ## EVM drive
 
-The EVM drive is not needed for this first local-network prototype. Do not format it yet. We will connect it when implementing drive discovery with `diskutil`, USB file selection/serving, and relocation of persistent lab data. At that point we must first verify the mounted volume, UUID, filesystem, backup status, and free capacity.
+The EVM drive is not needed for this first local-network prototype. Do not format it yet. We will connect it when implementing drive discovery with `diskutil`, USB file selection/serving from the phone, and relocation of persistent lab data/tooling. At that point we must first verify the mounted volume, UUID, filesystem, backup status, and free capacity. The intended portable layout and launcher behavior are documented in `docs/portable-evm-architecture.md`.
