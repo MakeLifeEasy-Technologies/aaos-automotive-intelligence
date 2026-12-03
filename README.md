@@ -8,7 +8,7 @@ An early Android Automotive edge-AI lab prototype. One Android app has **Remote 
 - The remote supports typed commands, Android speech recognition that sends recognized text, and deliberate start/stop M4A recording. Speech recognition may use an installed online service; `EXTRA_PREFER_OFFLINE` is a preference, not a guarantee of on-device recognition.
 - The IVI mode polls for commands, speaks prompts, recognizes a small set of destination and route-option phrases, and asks the driver to confirm a destination before handing it to Google Maps.
 - Google Maps receives navigation and allowlisted route-option intents. The assistant does not calculate routes itself and cannot guarantee Maps is installed or enabled on an AAOS image.
-- Android's Storage Access Framework lets the phone select an EVM folder. The IVI can list its top-level entries and download a selected document by document ID. Recorded M4A files and per-event JSON snapshots are written under `Storage/voice` and `Storage/logs/events` on the selected drive.
+- Android's Storage Access Framework lets the phone select an EVM folder. The IVI UI can list its top-level entries. The phone relay has a token-protected document-download endpoint, but the IVI UI does not yet provide file selection or download controls. Recorded M4A files and per-event JSON snapshots are written under `Storage/voice` and `Storage/logs/events` on the selected drive.
 - A SQLite event queue and voice clips received without a selected drive stay in app-private phone storage. The event queue is not yet reconstructed from USB after reinstall. Select and keep the EVM connected if you want recording and event snapshots exported there.
 - The optional Mac Python relay remains a development fallback and stores data under `.runtime/`.
 
@@ -27,7 +27,23 @@ The built-in relay is development-only: it uses cleartext HTTP on the local netw
 
 ## Build status and next setup
 
-The app builds successfully as a debug APK using the included Gradle 8.7 wrapper (JDK 17 required). This Mac still has Android Studio 2020.3, too old for the configured Android Gradle Plugin/Kotlin versions. An Android 35 Automotive ARM64 Play Store image and SDK tools are installed on the EVM, and an AVD was created there. Its first boot stalled in storage I/O on exFAT and never appeared in ADB. The APK has not been installed on a handset or emulator. The Galaxy's Android version and actual OTG behavior still need confirmation on the device.
+The app builds successfully as a debug APK using the included Gradle 8.7 wrapper (JDK 17 required). The APK is installed on the Galaxy M17e and the app opens. This Mac still has Android Studio 2020.3, too old for the configured Android Gradle Plugin/Kotlin versions. An Android 35 Automotive ARM64 Play Store image and SDK tools are installed on the EVM, and an AVD was created there. Its first boot stalled in storage I/O on exFAT and never appeared in ADB. The Galaxy's Android version and actual OTG folder access still need confirmation on the device.
+
+## Show the IVI on the Mac screen
+
+The Android 35 AAOS image is on the EVM, but the emulator has not booted it successfully. For a Mac-screen phone-to-IVI demo, use the browser preview, which connects to the same phone relay:
+
+1. Keep the Galaxy app in **Remote control** mode and tap **Start phone relay**. Note its IP address and pairing token.
+2. On the Mac, open Terminal at the project root and run:
+
+   ```sh
+   python3 scripts/ivi-screen.py
+   ```
+
+3. Open `http://127.0.0.1:8766` in Safari or Chrome. Enter the phone relay address and pairing token, then connect. Keep both devices on the same private Wi-Fi network.
+4. From the phone, use **Speak request** and say `navigate to Chennai`, or type that request and tap **Send request**. The Mac screen speaks the prompt and asks for confirmation. **Confirm & open Maps** opens Google Maps in a browser tab.
+
+This browser screen is a development preview, not an AAOS emulator. Speech input comes from the phone; browser text-to-speech speaks the IVI prompt. The Android app remains the AAOS target. The pairing token stays in Mac process memory and is not saved by the preview.
 
 The Mac-hosted relay can be started from the repository root with:
 

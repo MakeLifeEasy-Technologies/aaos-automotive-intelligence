@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>AAOS IVI Preview</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #080d12; color: #f1f5f8; }
+    .screen { width: min(100vw, 1600px); min-height: 100vh; margin: auto; display: grid; grid-template-rows: 68px 1fr 72px; background: radial-gradient(ellipse at 62% 42%, #14222b 0, #0b1218 55%, #080d12 100%); }
+    header, footer { display: flex; align-items: center; justify-content: space-between; padding: 0 34px; border-color: #24333c; }
+    header { border-bottom: 1px solid #24333c; }
+    footer { border-top: 1px solid #24333c; color: #93a5af; font-size: 13px; }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 650; letter-spacing: .04em; }
+    .brand-icon { width: 32px; height: 32px; border-radius: 10px; background: #1d9b83; display: grid; place-items: center; color: #06110f; font-weight: 800; }
+    .eyebrow { color: #79c6b6; font-size: 11px; text-transform: uppercase; letter-spacing: .16em; }
+    .status { display: flex; align-items: center; gap: 9px; color: #a8b7bf; font-size: 13px; }
+    .dot { width: 9px; height: 9px; border-radius: 99px; background: #77848b; }
+    .dot.online { background: #3dd6a4; box-shadow: 0 0 12px #3dd6a466; }
+    main { display: grid; grid-template-columns: minmax(280px, .88fr) minmax(420px, 1.12fr); gap: clamp(24px, 4vw, 70px); padding: clamp(24px, 5vh, 52px) clamp(28px, 5vw, 72px); align-items: center; }
+    .assistant { max-width: 560px; }
+    h1 { margin: 10px 0 12px; font-size: clamp(32px, 4vw, 56px); font-weight: 570; line-height: 1.08; letter-spacing: -.035em; }
+    .subtitle { color: #a0afb7; font-size: clamp(15px, 1.45vw, 19px); line-height: 1.55; margin: 0 0 30px; }
+    .prompt { border-left: 3px solid #34b59b; padding: 12px 0 12px 18px; margin: 28px 0; color: #dce8e8; font-size: clamp(19px, 2vw, 26px); line-height: 1.35; }
+    .destination { color: #77d6bd; font-weight: 600; overflow-wrap: anywhere; }
+    .actions { display: flex; flex-wrap: wrap; gap: 11px; margin: 20px 0 18px; }
+    button { appearance: none; border: 1px solid #3a4b54; border-radius: 14px; padding: 13px 17px; min-height: 48px; background: #18252d; color: #eff8f7; font-size: 15px; font-weight: 600; cursor: pointer; }
+    button:hover { border-color: #58c9ac; background: #1b302f; }
+    button.primary { background: #38bea1; color: #06130f; border-color: #38bea1; }
+    button.primary:hover { background: #55d2b5; }
+    button:disabled { opacity: .42; cursor: default; }
+    .card { padding: 22px; border: 1px solid #263740; border-radius: 20px; background: linear-gradient(145deg, #111c23dd, #101920dd); box-shadow: 0 24px 70px #0005; }
+    .card h2 { margin: 0 0 16px; font-size: 15px; font-weight: 600; color: #b8c7ce; }
+    .connect { display: grid; gap: 10px; }
+    input { width: 100%; height: 46px; padding: 0 13px; border: 1px solid #35464f; border-radius: 11px; outline: none; background: #091117; color: #edf5f5; font-size: 14px; }
+    input:focus { border-color: #44c5a6; }
+    .hint { color: #80929b; font-size: 12px; line-height: 1.5; margin: 3px 1px 0; }
+    .feed { min-height: 116px; max-height: 180px; overflow: auto; margin-top: 14px; border-top: 1px solid #263740; padding-top: 10px; }
+    .event { padding: 8px 0; color: #d7e2e5; font-size: 13px; line-height: 1.4; border-bottom: 1px solid #1c2a31; }
+    .event small { display: block; color: #80939c; font-size: 10px; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 3px; }
+    .error { color: #ffb3a9; min-height: 18px; font-size: 12px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 13px; }
+    .chip { border: 1px solid #34564f; border-radius: 50px; color: #9ce0ce; padding: 6px 10px; font-size: 11px; }
+    .chip.off { border-color: #36434a; color: #73838b; }
+    .disclaimer { color: #82929a; font-size: 11px; }
+    @media (max-width: 800px) { .screen { grid-template-rows: 58px 1fr 56px; } header, footer { padding: 0 18px; } main { grid-template-columns: 1fr; gap: 16px; padding: 24px 18px; align-content: start; } .assistant { max-width: none; } h1 { font-size: 34px; } .subtitle { margin-bottom: 14px; } .prompt { margin: 14px 0; font-size: 20px; } .card { padding: 16px; } .feed { max-height: 110px; } }
+  </style>
+</head>
+<body>
+  <div class="screen">
+    <header>
+      <div class="brand"><span class="brand-icon">A</span><span>AAOS REMOTE LAB</span></div>
+      <div class="status"><span id="dot" class="dot"></span><span id="connection-label">PHONE NOT CONNECTED</span><span id="clock"></span></div>
+    </header>
+    <main>
+      <section class="assistant">
+        <div class="eyebrow">Mac IVI display preview · parked demo</div>
+        <h1 id="headline">Where would you like to go today?</h1>
+        <p class="subtitle">Send a destination or route change from the Galaxy remote. I’ll repeat the request and wait for your confirmation before opening directions.</p>
+        <div class="prompt" id="spoken-prompt">Pair the phone remote to begin.</div>
+        <div class="actions">
+          <button id="ask-button">Ask where to go</button>
+          <button id="confirm-button" class="primary" disabled>Confirm &amp; open Maps</button>
+        </div>
+        <div class="chips" id="route-chips"></div>
+      </section>
+      <section class="card">
+        <h2>Connect the Galaxy remote</h2>
+        <div class="connect">
+          <input id="relay-address" type="url" placeholder="Phone relay address, e.g. http://192.168.1.20:8765" autocomplete="off">
+          <input id="pairing-token" type="password" placeholder="Pairing token shown on the phone" autocomplete="off">
+          <button id="connect-button" class="primary">Connect phone</button>
+          <div class="hint">On the phone: Remote control → Start phone relay. Keep both devices on the same private Wi‑Fi network and keep the remote app open.</div>
+          <div id="error" class="error"></div>
+        </div>
+        <div id="event-feed" class="feed"><div class="event"><small>Assistant</small>Connect the phone to receive driver requests.</div></div>
+      </section>
+    </main>
+    <footer>
+      <span>Voice input comes from the paired phone. Confirm destinations while parked.</span>
+      <span class="disclaimer">Browser preview · Google Maps opens in a browser tab</span>
+    </footer>
+  </div>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let cursor = 0;
+    let pendingDestination = "";
+    const avoid = new Set();
+    let connected = false;
+    const say = (text) => {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+    };
+    const setStatus = (online, message) => {
+      connected = online;
+      $("dot").classList.toggle("online", online);
+      $("connection-label").textContent = online ? "PHONE CONNECTED" : "PHONE DISCONNECTED";
+      if (message) $("error").textContent = message;
+    };
+    const renderChips = () => {
+      $("route-chips").innerHTML = ["tolls", "highways", "ferries"].map((item) =>
+        `<span class="chip ${avoid.has(item) ? "" : "off"}">${avoid.has(item) ? "Avoid " : "Allow "}${item}</span>`
+      ).join("");
+    };
+    const addEvent = (label, text) => {
+      const node = document.createElement("div");
+      node.className = "event";
+      const small = document.createElement("small");
+      small.textContent = label;
+      const detail = document.createElement("span");
+      detail.textContent = text;
+      node.append(small, detail);
+      $("event-feed").prepend(node);
+      while ($("event-feed").children.length > 12) $("event-feed").lastElementChild.remove();
+    };
+    const processText = (text) => {
+      const normalized = text.trim().toLowerCase();
+      const destinationMatch = /^(?:navigate to|take me to|go to|directions to)\s+(.+)$/i.exec(text.trim());
+      if (destinationMatch && destinationMatch[1].length <= 200) {
+        pendingDestination = destinationMatch[1].trim();
+        $("headline").textContent = "Please confirm your destination";
+        $("spoken-prompt").innerHTML = `I heard <span class="destination"></span>. Is that right?`;
+        $("spoken-prompt").querySelector(".destination").textContent = pendingDestination;
+        $("confirm-button").disabled = false;
+        say(`I heard ${pendingDestination}. Please confirm before I open directions.`);
+        return;
+      }
+      const actions = {
+        "avoid tolls": ["tolls", true], "avoid toll roads": ["tolls", true],
+        "allow tolls": ["tolls", false], "allow toll roads": ["tolls", false],
+        "avoid highways": ["highways", true], "avoid highway": ["highways", true],
+        "allow highways": ["highways", false], "allow highway": ["highways", false],
+        "avoid ferries": ["ferries", true], "avoid ferry": ["ferries", true],
+        "allow ferries": ["ferries", false], "allow ferry": ["ferries", false],
+      };
+      if (actions[normalized]) {
+        const [route, enabled] = actions[normalized];
+        enabled ? avoid.add(route) : avoid.delete(route);
+        renderChips();
+        const response = enabled ? `Okay, I’ll avoid ${route}.` : `Okay, I’ll allow ${route}.`;
+        $("headline").textContent = "Route preference updated";
+        $("spoken-prompt").textContent = response;
+        say(response);
+        return;
+      }
+      if (normalized === "stop navigation" || normalized === "end navigation") {
+        pendingDestination = "";
+        $("confirm-button").disabled = true;
+        $("headline").textContent = "Navigation request stopped";
+        $("spoken-prompt").textContent = "Okay, I’ve cleared the pending route.";
+        say("Okay, I’ve cleared the pending route.");
+        return;
+      }
+      const prompt = "I can help with a destination or route options like avoiding tolls. Please try again.";
+      $("spoken-prompt").textContent = prompt;
+      say(prompt);
+    };
+    const poll = async () => {
+      try {
+        const response = await fetch(`/api/events?after_id=${cursor}`, { cache: "no-store" });
+        const payload = await response.json();
+        for (const event of payload.events || []) {
+          cursor = Math.max(cursor, Number(event.id) || cursor);
+          if (event.kind === "text") {
+            addEvent("Driver request", event.content || "");
+            processText(event.content || "");
+          } else if (event.kind === "voice") {
+            const message = `Voice clip archived: ${event.file_name || "recording"}. Use Speak request on the phone for live transcription.`;
+            addEvent("Voice recording", message);
+            $("spoken-prompt").textContent = message;
+          } else addEvent(event.kind || "Event", event.content || "");
+        }
+      } catch (_) { /* The status endpoint reports relay connectivity separately. */ }
+      window.setTimeout(poll, 700);
+    };
+    const pollStatus = async () => {
+      try {
+        const response = await fetch("/api/status", { cache: "no-store" });
+        const data = await response.json();
+        if (!data.configured) setStatus(false, "");
+        else setStatus(data.connected, data.connected ? "" : (data.error || "Waiting for phone relay…"));
+      } catch (_) { setStatus(false, "Mac preview service is unavailable."); }
+      window.setTimeout(pollStatus, 1200);
+    };
+    $("connect-button").addEventListener("click", async () => {
+      const base_url = $("relay-address").value.trim();
+      const token = $("pairing-token").value.trim();
+      $("connect-button").disabled = true;
+      $("error").textContent = "Connecting…";
+      try {
+        const response = await fetch("/api/connect", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ base_url, token }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not connect");
+        cursor = 0;
+        $("error").textContent = "Connected. Send a destination from the phone.";
+        setStatus(true, "");
+        $("headline").textContent = "Where would you like to go today?";
+        $("spoken-prompt").textContent = "I’m listening through your paired phone remote.";
+        say("Where would you like to go today?");
+      } catch (error) {
+        $("error").textContent = error.message;
+        setStatus(false, error.message);
+      } finally { $("connect-button").disabled = false; }
+    });
+    $("ask-button").addEventListener("click", () => {
+      const prompt = "Where would you like to go today? Send a destination from your phone remote.";
+      $("spoken-prompt").textContent = prompt;
+      say(prompt);
+    });
+    $("confirm-button").addEventListener("click", () => {
+      if (!pendingDestination) return;
+      const url = new URL("https://www.google.com/maps/dir/");
+      url.searchParams.set("api", "1");
+      url.searchParams.set("destination", pendingDestination);
+      url.searchParams.set("travelmode", "driving");
+      if (avoid.size) url.searchParams.set("avoid", Array.from(avoid).join("|"));
+      window.open(url.toString(), "_blank", "noopener");
+      $("headline").textContent = "Opening directions";
+      $("spoken-prompt").textContent = `Opening directions to ${pendingDestination}.`;
+      say(`Opening directions to ${pendingDestination}.`);
+      $("confirm-button").disabled = true;
+    });
+    const tick = () => { $("clock").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); };
+    renderChips(); tick(); window.setInterval(tick, 10000); poll(); pollStatus();
+  </script>
+</body>
+</html>
