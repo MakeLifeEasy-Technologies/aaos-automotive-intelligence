@@ -9,12 +9,14 @@ import re
 import threading
 import time
 import webbrowser
+from datetime import datetime
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlparse
 from urllib.request import Request, urlopen
+from uuid import uuid4
 
 
 HOST = "127.0.0.1"
@@ -22,6 +24,7 @@ PORT = 8766
 PAIRING_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 PAIRING_CODE_LENGTH = 12
 PAGE = Path(__file__).with_name("ivi-screen.html")
+CAMERA_IMAGES = PAGE.parent.parent / "camera" / "images"
 LOCK = threading.RLock()
 STATE = {
     "base_url": "",
@@ -139,6 +142,23 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         route = urlparse(self.path).path
+        if route == "/api/camera":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 1 <= length <= 12 * 1024 * 1024:
+                    raise ValueError("Camera image is empty or larger than 12 MB.")
+                if self.headers.get_content_type() != "image/jpeg":
+                    raise ValueError("Camera uploads must be JPEG images.")
+                image_data = self.rfile.read(length)
+                if not image_data.startswith(b"\xff\xd8\xff"):
+                    raise ValueError("The uploaded file is not a valid JPEG image.")
+                CAMERA_IMAGES.mkdir(parents=True, exist_ok=True)
+                filename = f"snapshot_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid4().hex[:8]}.jpg"
+                (CAMERA_IMAGES / filename).write_bytes(image_data)
+                self.send_json(201, {"saved": True, "file": filename})
+            except (ValueError, OSError) as error:
+                self.send_json(400, {"error": str(error)[:240]})
+            return
         if route == "/api/visibility":
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -148,24 +168,6 @@ class Handler(BaseHTTPRequestHandler):
                 with LOCK:
                     STATE["preview_visible"] = bool(payload.get("visible", False))
                 self.send_json(200, {"ok": True})
-            except (ValueError, json.JSONDecodeError) as error:
-                self.send_json(400, {"error": str(error)})
-            return
-        if route == "/api/launch":
-            try:
-                length = int(self.headers.get("Content-Length", "0"))
-                if not 1 <= length <= 1024:
-                    raise ValueError("invalid request size")
-                payload = json.loads(self.rfile.read(length).decode("utf-8"))
-                app = str(payload.get("app", ""))
-                urls = {
-                    "maps": "https://www.google.com/maps",
-                    "spotify": "https://open.spotify.com",
-                }
-                if app not in urls:
-                    raise ValueError("unsupported app")
-                opened = webbrowser.open_new_tab(urls[app])
-                self.send_json(200, {"opened": bool(opened)})
             except (ValueError, json.JSONDecodeError) as error:
                 self.send_json(400, {"error": str(error)})
             return

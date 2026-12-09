@@ -9,6 +9,10 @@ __pycache__/
 *.tflite
 *.litertlm
 
+# Keep captured camera photos local while preserving the target folder.
+camera/images/*
+!camera/images/.gitkeep
+
 # Per-device enrollment and generated credentials/metadata.
 /config/device-info.json
 /config/volume.uuid

@@ -51,11 +51,13 @@ The latest app uses a 12-character code with unambiguous letters and digits. Old
 
 Keep the Terminal process running while you use the preview. The pairing code is held in memory and is not saved by the Mac preview.
 
+The preview clock uses 12-hour time. Select **Camera** in the top bar and allow camera access to take a snapshot; images are saved on the Mac under `camera/images/` in the project folder. Camera access works from `http://127.0.0.1:8766` in a supported browser.
+
 ## 5. Send a destination or route change
 
 From the phone’s **Remote control** screen, tap **Start phone relay**, then tap **Copy pairing info** and paste that line into the IVI. Keep the phone app open and awake while using this development relay; locking the phone may pause it. Enter a place such as `Chennai` and tap **Send destination or route change**. The phone should report the request was queued; the Mac IVI preview’s **Live phone activity** panel should show it as it arrives.
 
-You can also use **Speak a request** to recognize and send words. In the phone’s **IVI controls** pad, use the directional buttons and **Select** to navigate the IVI app screen. **Home**, **Apps**, **Google Maps**, **Spotify**, and **Back** send matching controls to the connected IVI. On the Mac preview, Apps opens the preview app drawer; Maps and Spotify open their web experiences. On Android IVI, Maps and Spotify open only when installed and allowed by the vehicle.
+You can also use **Speak a request** to recognize and send words. In the phone’s **IVI controls** pad, use the directional buttons and **Select** to navigate the IVI app screen. **Home**, **Apps**, **Google Maps**, **Spotify**, and **Back** send matching controls to the connected IVI. On the Mac preview, Maps and Spotify display in a split screen beside the IVI, and Home or Back returns to the IVI screen. Spotify is shown through an embeddable playlist; sign-in and playback depend on Spotify. On Android IVI, Maps and Spotify open only when installed and allowed by the vehicle.
 
 The destination flow still repeats the request on the IVI and waits for confirmation before opening directions. From the phone remote:
 
@@ -63,7 +65,7 @@ The destination flow still repeats the request on the IVI and waits for confirma
 - For speech, tap **Speak a request**, say `navigate to Chennai`, and wait for the recognized text to be sent.
 - Route options include `avoid tolls`, `allow tolls`, `avoid highways`, `allow highways`, `avoid ferries`, and `allow ferries`.
 
-The Mac screen speaks the prompt and asks you to confirm a destination. Select **Confirm & open Maps** to open Google Maps directions in a browser tab. Route choices are kept on the preview screen and included with the next directions request.
+The Mac screen speaks the prompt and asks you to confirm a destination. Select **Confirm & open Maps** to show the destination map in the IVI split screen. Route choices are shown on the preview screen.
 
 Voice input uses Android’s installed speech service; offline operation depends on the service and language data on the phone. **Speak request** sends recognized text. The separate **Start voice recording → Stop and send recording** flow archives an M4A clip; the Mac preview does not transcribe uploaded recordings.
 
