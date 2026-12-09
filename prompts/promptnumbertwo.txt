@@ -1,0 +1,2029 @@
+
+With edge ai and with file system storage on my evm type c pendrive
+Now I understand the architecture you're aiming for.
+
+You don't just want an AAOS emulator on a pen drive. You want an Edge AI-powered, portable automotive development environment with persistent file-system storage.
+
+That means your USB-C drive should contain:
+
+AAOS development environment.
+
+Local AI models and inference runtime.
+
+Automotive application source code and APKs.
+
+Vehicle simulation and test datasets.
+
+Persistent storage for logs, databases and model files.
+
+Tools to test everything offline.
+
+1. Proposed architecture
+64 GB USB-C / EVM storage
+
+Portable persistent workspace
+AAOS
+
+Automotive OS and apps
+Edge AI
+
+Inference and local models
+File system
+
+Persistent data and logs
+Vehicle simulation
+
+Sensors and vehicle signals
+MacBook Air M1
+
+Development, emulation and testing host
+2. Edge AI technology stack
+I recommend:
+
+Layer
+
+Technology
+
+Automotive OS
+
+Android Automotive OS
+
+AI runtime
+
+LiteRT
+
+Generative AI
+
+LiteRT-LM
+
+Model format
+
+TFLite / LiteRT
+
+App development
+
+Kotlin + Android Studio
+
+Storage
+
+SQLite + files
+
+Communication
+
+ADB, WebSocket
+
+Vehicle interface
+
+Vehicle HAL simulation
+
+LiteRT supports Android CPU, GPU and supported NPU accelerators. LiteRT-LM provides a route for local generative AI. 
+
+Google for Developers
++2
+
+Important distinction: On your MacBook, the AI will run using Mac hardware and supported runtimes. This will not demonstrate a vehicle's Qualcomm or other automotive NPU. That requires compatible target hardware and drivers.
+
+3. USB file-system architecture
+For your EVM 64 GB Type-C pen drive, I recommend exFAT for compatibility with macOS and Windows.
+
+Recommended layout
+AAOS_EDGE_LAB/
+│
+├── 01_AAOS/
+│   ├── system_images/
+│   ├── emulator/
+│   ├── apk/
+│   └── configurations/
+│
+├── 02_EDGE_AI/
+│   ├── models/
+│   ├── embeddings/
+│   ├── datasets/
+│   ├── inference_logs/
+│   └── runtime/
+│
+├── 03_FILESYSTEM/
+│   ├── database/
+│   ├── documents/
+│   ├── vehicle_logs/
+│   ├── sensor_data/
+│   └── backups/
+│
+├── 04_VEHICLE_SIMULATION/
+│   ├── can_data/
+│   ├── gps/
+│   ├── camera/
+│   └── telemetry/
+│
+├── 05_PROJECTS/
+│   ├── android_apps/
+│   ├── ai_app/
+│   └── experiments/
+│
+└── 06_TOOLS/
+    ├── scripts/
+    ├── adb/
+    └── documentation/
+Storage allocation
+Component
+
+Approximate allocation
+
+AAOS images and emulator data
+
+18 GB
+
+Edge AI models
+
+8 GB
+
+Datasets
+
+6 GB
+
+Persistent file storage
+
+8 GB
+
+Projects and APKs
+
+5 GB
+
+Tools and logs
+
+3 GB
+
+Free space
+
+12 GB
+
+Total
+
+60 GB
+
+Actual usable capacity is lower than the advertised 64 GB. Adjust allocations after checking actual package sizes.
+
+4. How persistent storage will work
+This is an important architectural decision.
+
+Storage flow
+
+USB-C drive
+
+Models, databases, APKs, sensor recordings and projects.
+
+MacBook host
+
+Reads and writes files, runs emulator and AI tools.
+
+AAOS emulator
+
+Runs automotive applications and accesses imported models and test files.
+
+For example, your automotive AI application can:
+
+Load an AI model from imported USB files.
+
+Run local inference.
+
+Store inference results in SQLite.
+
+Save vehicle telemetry.
+
+Export the results back to the USB workspace.
+
+The emulator's internal Android filesystem is separate from the Mac's USB filesystem. We will explicitly transfer or share files between them.
+
+5. Edge AI demonstration project
+Let's make the first working AI project:
+
+Automotive Edge Intelligence
+
+TAIPEI AMPA/E-Mobility Taiwan & AUTOTRONICS TAIPEI-News List-【360 ﾟMOBILITY E-Newsletter】Key Trends in Smart Mobility 2025: The Technology and Market Landscape of Autonomous and Electric Vehicles
+Features:
+
+Vehicle sensor data ingestion.
+
+Local AI inference.
+
+Predictive maintenance demonstration.
+
+Vehicle anomaly detection.
+
+Offline model execution.
+
+Persistent inference history.
+
+For the first prototype, use a lightweight sensor anomaly detection model with LiteRT. Later, we can integrate an automotive LLM.
+
+Documentation:
+
+LiteRT development
+
+LiteRT-LM
+
+AAOS emulator
+
+6. Let's start implementation
+Before executing commands, I need to establish whether your pen drive and Mac can handle the intended workload.
+
+AAOS Edge Lab configuration
+
+1. MacBook Air M1 RAM
+
+
+8 GB
+
+16 GB
+
+Not sure
+2. Confirm your USB drive
+
+
+EVM 64 GB USB-C pen drive
+
+EVM 64 GB USB-A with Type-C adapter
+
+Other 64 GB USB-C drive
+3. What AI should it support?
+
+
+Vision + sensor AI
+
+Local LLM
+
+All three: vision, sensors and LLM
+4. Operating mode
+
+
+Offline-first
+Configure and implement my AAOS Edge AI Portable Lab. MacBook M1 RAM: 16 GB. Drive: EVM 64 GB USB-C. AI: Vision + sensor AI + local LLM. Mode: Online and offline hybrid. Give me executable commands, filesystem setup and testing steps.
+3. Storage architecture: 64 GB EVM USB-C
+I recommend APFS because your primary development machine is macOS and the workspace will contain databases, model weights and emulator files.
+
+Important Formatting erases the USB drive. APFS is not natively writable on Windows. If you need Windows compatibility, use exFAT for shared data, but keep emulator runtime files on APFS or the Mac's internal SSD.
+
+Step 1 — Identify the USB drive
+Connect the EVM drive and execute:
+
+diskutil list
+
+Identify the physical USB disk by its size and device information.
+
+For example, if it is /dev/disk4, format it with:
+
+diskutil eraseDisk APFS AAOS_LAB GPT /dev/disk4
+
+Do not copy this example blindly. Replace disk4 with the verified USB disk identifier, not your Mac's internal disk.
+
+Verify:
+
+diskutil info /Volumes/AAOS_LAB
+df -h /Volumes/AAOS_LAB
+
+Step 2 — Create the complete filesystem
+Run:
+
+export LAB="/Volumes/AAOS_LAB"
+
+mkdir -p "$LAB"/{android-sdk,avd,workspace}
+mkdir -p "$LAB"/AI/{models,ollama-models,vision,sensor,llm}
+mkdir -p "$LAB"/Vehicle/{can-bus,telemetry,simulation}
+mkdir -p "$LAB"/Storage/{database,logs,cache,backups}
+mkdir -p "$LAB"/Applications/{apk,source}
+mkdir -p "$LAB"/Tools/{scripts,bin}
+mkdir -p "$LAB"/Documentation
+
+Your target filesystem:
+
+AAOS_LAB/
+│
+├── android-sdk/
+├── avd/
+│
+├── AI/
+│   ├── models/
+│   │   ├── vision/
+│   │   ├── sensor/
+│   │   └── llm/
+│   ├── ollama-models/
+│   ├── vision/
+│   ├── sensor/
+│   └── llm/
+│
+├── Vehicle/
+│   ├── can-bus/
+│   ├── telemetry/
+│   └── simulation/
+│
+├── Storage/
+│   ├── database/
+│   ├── logs/
+│   ├── cache/
+│   └── backups/
+│
+├── Applications/
+│   ├── apk/
+│   └── source/
+│
+├── Tools/
+│   ├── scripts/
+│   └── bin/
+│
+└── Documentation/
+Step 3 — Configure the portable environment
+Create:
+
+cat > "$LAB/Tools/env.sh" <<'EOF'
+export AAOS_LAB="/Volumes/AAOS_LAB"
+export ANDROID_HOME="$AAOS_LAB/android-sdk"
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
+export ANDROID_AVD_HOME="$AAOS_LAB/avd"
+export OLLAMA_MODELS="$AAOS_LAB/AI/ollama-models"
+export AAOS_DATA="$AAOS_LAB/Storage"
+export PYTHONUNBUFFERED=1
+
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+EOF
+
+Activate it:
+
+source /Volumes/AAOS_LAB/Tools/env.sh
+
+Check:
+
+echo "$AAOS_LAB"
+echo "$ANDROID_HOME"
+echo "$ANDROID_AVD_HOME"
+
+The important principle is that the drive owns the workspace and persistent data, while the Mac provides compute resources.
+
+4. Install the development dependencies
+Open Terminal.
+
+Step 4.1 — Install Homebrew if necessary
+Check:
+
+brew --version
+
+If it is not installed:
+
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+
+Step 4.2 — Install development tools
+brew install python@3.11 git cmake
+
+Check your processor:
+
+uname -m
+
+Expected:
+
+arm64
+Step 4.3 — Create Python environment on USB
+source /Volumes/AAOS_LAB/Tools/env.sh
+
+cd "$AAOS_LAB/workspace"
+
+python3.11 -m venv "$AAOS_LAB/Tools/python-env"
+
+source "$AAOS_LAB/Tools/python-env/bin/activate"
+
+python -m pip install --upgrade pip
+
+Install the initial AI and API dependencies:
+
+pip install \
+  fastapi \
+  uvicorn \
+  python-multipart \
+  numpy \
+  opencv-python-headless \
+  ultralytics \
+  requests
+
+This gives you:
+
+FastAPI for the local AI service.
+
+OpenCV for image processing.
+
+YOLO for object detection.
+
+NumPy for sensor analysis.
+
+Requests for local LLM communication.
+
+The first installation requires internet. Afterward, the Python environment can operate offline.
+
+5. Implement the Edge AI service
+We will implement three independent AI modules:
+
+Building a Real-Time Object Recognizer Using YOLOv10 Nano and a Webcam | by Souradip Pal | devdotcom | Medium
+A. Vision AI
+
+YOLO object detection
+Detect cars, people, traffic lights and other supported objects.
+
+Visualizing nuScenes Data with Foxglove
+B. Sensor AI
+
+Anomaly detection
+Analyse vehicle telemetry and detect abnormal sensor values.
+
+The $0 AI Stack: Every Free Tool You Need to Run AI Locally in 2026 | by FelixNg | AI for Life | Mar, 2026 | Medium
+C. Local LLM
+
+Offline inference
+Query a local model for automotive diagnostics and assistance.
+
+Step 5.1 — Create the AI backend
+Execute:
+
+source /Volumes/AAOS_LAB/Tools/env.sh
+
+cd "$AAOS_LAB/workspace"
+
+cat > main.py <<'PY'
+import os
+from functools import lru_cache
+
+import cv2
+import numpy as np
+import requests
+
+from fastapi import FastAPI, File, UploadFile, HTTPException
+from pydantic import BaseModel
+
+app = FastAPI(title="AAOS Edge AI Lab", version="1.0.0")
+
+OLLAMA_URL = "http://127.0.0.1:11434/api/generate"
+LLM_MODEL = "qwen2.5:1.5b"
+
+
+@app.get("/health")
+def health():
+    return {
+        "status": "online",
+        "lab": "AAOS Edge AI Portable Lab",
+        "modules": ["vision", "sensor", "llm"]
+    }
+
+
+@lru_cache(maxsize=1)
+def load_vision_model():
+    from ultralytics import YOLO
+    return YOLO("yolo11n.pt")
+
+
+@app.post("/vision/detect")
+async def vision_detect(file: UploadFile = File(...)):
+    content = await file.read()
+
+    image = cv2.imdecode(
+        np.frombuffer(content, dtype=np.uint8),
+        cv2.IMREAD_COLOR
+    )
+
+    if image is None:
+        raise HTTPException(400, "Invalid image")
+
+    try:
+        model = load_vision_model()
+        result = model.predict(image, verbose=False)[0]
+
+        detections = []
+
+        for box in result.boxes:
+            class_id = int(box.cls[0])
+            detections.append({
+                "class": result.names[class_id],
+                "confidence": round(float(box.conf[0]), 4),
+                "box": [
+                    round(float(v), 2)
+                    for v in box.xyxy[0].tolist()
+                ]
+            })
+
+        return {
+            "module": "vision",
+            "objects_detected": len(detections),
+            "detections": detections
+        }
+
+    except Exception as exc:
+        raise HTTPException(500, str(exc))
+
+
+class SensorRequest(BaseModel):
+    sensor: str
+    values: list[float]
+    threshold: float = 3.0
+
+
+@app.post("/sensor/analyze")
+def sensor_analyze(data: SensorRequest):
+    values = np.asarray(data.values, dtype=float)
+
+    if len(values) < 5 or not np.all(np.isfinite(values)):
+        raise HTTPException(400, "Provide at least 5 finite readings")
+
+    median = float(np.median(values))
+    mad = float(np.median(np.abs(values - median)))
+
+    if mad > 1e-9:
+        scores = 0.6745 * np.abs(values - median) / mad
+    else:
+        std = float(np.std(values))
+        scores = (
+            np.abs(values - median) / std
+            if std > 1e-9 else np.zeros_like(values)
+        )
+
+    indices = np.where(scores > data.threshold)[0].tolist()
+
+    return {
+        "module": "sensor",
+        "sensor": data.sensor,
+        "baseline_median": median,
+        "anomaly_count": len(indices),
+        "anomaly_indices": indices,
+        "anomaly_values": values[indices].tolist(),
+        "scores": scores.round(3).tolist()
+    }
+
+
+class LLMRequest(BaseModel):
+    prompt: str
+
+
+@app.post("/llm/generate")
+def llm_generate(data: LLMRequest):
+    try:
+        response = requests.post(
+            OLLAMA_URL,
+            json={
+                "model": LLM_MODEL,
+                "prompt": data.prompt,
+                "stream": False
+            },
+            timeout=180
+        )
+
+        response.raise_for_status()
+
+        return {
+            "module": "llm",
+            "model": LLM_MODEL,
+            "response": response.json()["response"]
+        }
+
+    except requests.RequestException as exc:
+        raise HTTPException(
+            503,
+            "Local LLM unavailable. Start Ollama and load the model."
+        ) from exc
+PY
+
+This creates a real working inference API. The sensor module is a statistical anomaly detector; it is a baseline for later training on actual vehicle sensor datasets.
+
+Step 5.2 — Install Ollama for local LLM inference
+Download the official Apple Silicon-compatible application:
+
+Ollama for macOS.
+
+Install it, then verify:
+
+ollama --version
+
+For portable model storage, launch the Ollama server from Terminal rather than relying on the default GUI service.
+
+In Terminal 1:
+
+source /Volumes/AAOS_LAB/Tools/env.sh
+
+ollama serve
+
+Keep this terminal open.
+
+In Terminal 2:
+
+source /Volumes/AAOS_LAB/Tools/env.sh
+
+ollama pull qwen2.5:1.5b
+
+Verify:
+
+ollama list
+
+Your LLM model files will be stored in:
+
+/Volumes/AAOS_LAB/AI/ollama-models/
+Ollama supports Apple M-series processors and configurable model storage. 
+
+GitHub
++1
+
+The first model download requires internet. Once downloaded, local inference can work without internet.
+
+Step 5.3 — Start the AI backend
+In another terminal:
+
+source /Volumes/AAOS_LAB/Tools/env.sh
+
+source "$AAOS_LAB/Tools/python-env/bin/activate"
+
+cd "$AAOS_LAB/workspace"
+
+cd "$AAOS_LAB/AI/models/vision"
+
+uvicorn main:app \
+  --app-dir "$AAOS_LAB/workspace" \
+  --host 127.0.0.1 \
+  --port 8000
+
+The first vision request downloads the YOLO model weights if they are not already available. They will be cached in the working directory on the USB drive.
+
+Your local API will be available at:
+
+AAOS Edge AI API documentation.
+
+6. Connect Android Automotive OS
+Step 6
+Install Android Studio:
+
+Android Studio official download.
+
+In SDK Manager, install:
+
+Android SDK Platform Tools
+
+Android Emulator
+
+Android SDK Command-line Tools
+
+Android Automotive with Google APIs, API 35 Extension 15, ARM64 image, if offered by your SDK version.
+
+Google documents the ARM64 AAOS image and the Automotive virtual device creation process. 
+
+Android Developers
++1
+
+Configure the emulator
+Set the AVD environment before creating the virtual device:
+
+source /Volumes/AAOS_LAB/Tools/env.sh
+
+/Applications/Android\ Studio.app/Contents/MacOS/studio
+
+In Device Manager:
+
+Create Virtual Device.
+
+Select Automotive.
+
+Choose Automotive 1080p landscape.
+
+Select the ARM64 AAOS image.
+
+Name it AAOS_EDGE_AI.
+
+Allocate approximately 3 GB RAM initially.
+
+Start the emulator.
+
+Your Mac has 16 GB RAM, which is the documented minimum for Android Studio plus Emulator. Avoid running multiple emulators or large AI models simultaneously. 
+
+Android Developers
+
+Connect the emulator to the AI backend
+With the emulator running:
+
+adb devices
+
+Then:
+
+adb reverse tcp:8000 tcp:8000
+
+Inside an Android application, your local AI backend is now accessible at:
+
+http://127.0.0.1:8000
+For an Android debug build, permit local HTTP traffic using android:usesCleartextTraffic="true" in the application manifest. Do not use this setting for a production release.
+
+This architecture allows your AAOS application to call the Mac-hosted AI services without an internet connection.
+
+7. Implement persistent filesystem storage
+We should not lose AI results when you unplug the drive.
+
+Let's add a SQLite event database to your USB.
+
+Run:
+
+source /Volumes/AAOS_LAB/Tools/env.sh
+
+cat > "$AAOS_LAB/Tools/scripts/init_storage.py" <<'PY'
+import sqlite3
+from pathlib import Path
+
+db = Path("/Volumes/AAOS_LAB/Storage/database/events.db")
+db.parent.mkdir(parents=True, exist_ok=True)
+
+with sqlite3.connect(db) as con:
+    con.execute("""
+        CREATE TABLE IF NOT EXISTS ai_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+            module TEXT NOT NULL,
+            result TEXT NOT NULL
+        )
+    """)
+
+print("Persistent AI database initialized:", db)
+PY
+
+python "$AAOS_LAB/Tools/scripts/init_storage.py"
+
+This establishes a persistent database at:
+
+AAOS_LAB/
+└── Storage/
+    └── database/
+        └── events.db
+Now add automatic recording of vision and sensor API results to main.py:
+
+python - <<'PY'
+from pathlib import Path
+
+p = Path("/Volumes/AAOS_LAB/workspace/main.py")
+s = p.read_text()
+
+s = s.replace(
+    "import os\n",
+    "import os\nimport sqlite3\nimport json\n"
+)
+
+s = s.replace(
+    "from pydantic import BaseModel\n",
+    "from pydantic import BaseModel\nfrom fastapi.responses import Response\n"
+)
+
+anchor = 'app = FastAPI(title="AAOS Edge AI Lab", version="1.0.0")'
+
+storage = '''
+DB_PATH = "/Volumes/AAOS_LAB/Storage/database/events.db"
+
+@app.middleware("http")
+async def persist_ai_results(request, call_next):
+    response = await call_next(request)
+    body = b"".join([chunk async for chunk in response.body_iterator])
+
+    if request.url.path.startswith(("/vision/", "/sensor/")):
+        with sqlite3.connect(DB_PATH) as db:
+            db.execute("""
+                INSERT INTO ai_events(module, result)
+                VALUES (?, ?)
+            """, (
+                request.url.path.split("/")[1],
+                body.decode("utf-8", errors="replace")
+            ))
+
+    headers = {
+        k: v for k, v in response.headers.items()
+        if k.lower() not in ("content-length", "content-type")
+    }
+
+    return Response(
+        content=body,
+        status_code=response.status_code,
+        headers=headers,
+        media_type=response.media_type
+    )
+'''
+
+if "async def persist_ai_results" not in s:
+    s = s.replace(anchor, anchor + "\n" + storage)
+
+p.write_text(s)
+print("Persistent AI event recording enabled.")
+PY
+
+Restart your FastAPI server after this change.
+
+This records successful and unsuccessful vision/sensor API responses in SQLite. It deliberately excludes LLM prompts and responses from the event database.
+
+8. Execute the three AI tests
+Testing phase
+Test A — Vision AI
+Take a photograph containing a vehicle, person or other recognizable object.
+
+Run:
+
+curl -X POST \
+  http://127.0.0.1:8000/vision/detect \
+  -F "file=@/path/to/your/image.jpg"
+
+Expected response structure:
+
+{
+  "module": "vision",
+  "objects_detected": 2,
+  "detections": [
+    {
+      "class": "car",
+      "confidence": 0.92,
+      "box": [100, 120, 400, 300]
+    }
+  ]
+}
+
+The numbers above are illustrative, not measured results.
+
+Test B — Sensor AI
+Send simulated vehicle telemetry:
+
+curl -X POST \
+  http://127.0.0.1:8000/sensor/analyze \
+  -H "Content-Type: application/json" \
+  -d '{
+    "sensor": "engine_temperature",
+    "values": [90, 91, 90, 92, 91, 90, 150],
+    "threshold": 3
+  }'
+
+The system should flag the unusually high reading.
+
+You can later extend this module to analyse:
+
+Engine temperature
+
+Vehicle speed
+
+RPM
+
+Accelerometer readings
+
+Gyroscope readings
+
+Battery voltage
+
+Vibration patterns
+
+These simulated values are for software testing, not automotive safety thresholds.
+
+Test C — Local LLM
+Run:
+
+curl -X POST \
+  http://127.0.0.1:8000/llm/generate \
+  -H "Content-Type: application/json" \
+  -d '{
+    "prompt": "Explain how an automotive edge AI system detects engine overheating."
+  }'
+
+The response should come from your locally downloaded Qwen model.
+
+Test D — Verify persistent storage
+Run:
+
+sqlite3 /Volumes/AAOS_LAB/Storage/database/events.db \
+"SELECT id, timestamp, module FROM ai_events;"
+
+You should see the recorded vision and sensor API events.
+
+9. Online + offline hybrid operation
+Online mode
+
+Connected
+Download models and updates.
+
+Access online documentation.
+
+Retrieve datasets.
+
+Update application dependencies.
+
+Offline mode
+
+Local inference
+YOLO object detection.
+
+Sensor anomaly analysis.
+
+Local LLM inference.
+
+SQLite storage.
+
+AAOS application testing.
+
+The local AI services do not require internet once the models and dependencies are downloaded.
+
+One distinction: this first implementation runs AI locally on your MacBook, communicating with the AAOS emulator. It is not yet executing all AI inference inside the Android Automotive device.
+
+For the next stage, use LiteRT to integrate vision and sensor models directly into Android applications. Its official documentation covers Android CPU, GPU and supported NPU acceleration. 
+
+Google for Developers
++1
+
+10. AAOS integration tests
+Once the emulator is running, execute:
+
+source /Volumes/AAOS_LAB/Tools/env.sh
+
+adb devices
+
+adb shell getprop ro.build.version.release
+
+adb shell getprop ro.build.characteristics
+
+adb reverse tcp:8000 tcp:8000
+
+Then open the emulator browser and navigate to:
+
+http://127.0.0.1:8000/health
+You should receive the AI service health response.
+
+For your future Android application, use:
+
+private const val AI_BASE_URL = "http://127.0.0.1:8000"
+
+The app can then call:
+
+POST /vision/detect
+POST /sensor/analyze
+POST /llm/generate
+GET  /health
+Use the emulator's reverse port forwarding while developing.
+
+11. Portable launch script
+Let's make starting your lab easier.
+
+Create:
+
+cat > /Volumes/AAOS_LAB/Tools/scripts/start-lab.sh <<'EOF'
+#!/bin/bash
+
+set -e
+
+LAB="/Volumes/AAOS_LAB"
+
+if [ ! -d "$LAB" ]; then
+    echo "AAOS USB drive is not mounted."
+    exit 1
+fi
+
+source "$LAB/Tools/env.sh"
+source "$LAB/Tools/python-env/bin/activate"
+
+echo "AAOS Portable Lab"
+echo "================="
+echo "USB storage: $LAB"
+echo "Python: $(python --version)"
+echo "Android SDK: $ANDROID_HOME"
+
+echo ""
+echo "Checking Ollama..."
+
+if ! curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then
+    echo "Start Ollama in another terminal first."
+    exit 1
+fi
+
+echo "Ollama is available."
+
+echo ""
+echo "Starting Edge AI API..."
+
+cd "$LAB/AI/models/vision"
+
+exec uvicorn main:app \
+    --app-dir "$LAB/workspace" \
+    --host 127.0.0.1 \
+    --port 8000
+EOF
+
+chmod +x /Volumes/AAOS_LAB/Tools/scripts/start-lab.sh
+
+After starting Ollama, launch your lab using:
+
+/Volumes/AAOS_LAB/Tools/scripts/start-lab.sh
+
+12. Final verification checklist
+AAOS implementation checklist
+
+0/11
+
+USB drive mounts as AAOS_LAB
+
+Portable directory structure created
+
+Python environment installed
+
+Android Studio and SDK configured
+
+AAOS ARM64 emulator boots
+
+Ollama local model downloaded
+
+Vision AI detects objects
+
+Sensor AI identifies anomalies
+
+LLM answers offline prompts
+
+SQLite records persist on USB
+
+AAOS emulator connects to AI API
+13. Important engineering considerations
+USB performance: A conventional pen drive may be slow under emulator and AI workloads. Keep at least 10 GB free. If emulator performance is poor, move its AVD data to the internal SSD while retaining persistent AI data on USB.
+
+Safe removal: Stop the emulator, Ollama, Python server and other processes using the drive before ejecting it.
+
+Offline operation: Test offline only after downloading the model weights and dependencies.
+
+Real vehicle testing: Simulated telemetry does not replace actual CAN bus data, automotive hardware, safety validation or OEM-specific HAL integration.
+
+Security: Keep the development API bound to localhost. Do not expose it publicly without authentication and transport security.
+
+14. What we are building toward
+AAOS Edge AI Portable Lab
+TARGET ARCHITECTURE · VERSION 1.0
+
+Automotive OS
+
+AAOS emulator
+Computer Vision
+
+YOLO inference
+Sensor Intelligence
+
+Anomaly detection
+Local LLM
+
+Qwen 2.5 1.5B
+Persistent storage
+
+SQLite + local model files + telemetry + application source
+
+Hybrid online/offline development
+
+My recommended next engineering milestone
+Move from Mac-hosted AI inference to on-device AI inference inside AAOS using LiteRT, then introduce Vehicle HAL simulation and eventually Qualcomm automotive hardware integration.
+
+Useful official references:
+
+Android for Cars development
+
+AOSP Automotive documentation
+
+LiteRT development
+
+Ollama source and documentation
+
+One important distinction: Your first milestone is a working portable AI development lab, not a production-ready automotive OS image. The latter requires target-specific kernel, HAL, drivers and hardware validation.
+
+Let's implement this one stage at a time, starting with the USB filesystem and verifying that your Mac recognizes it correctly.
+
+
+
+
+
+## **3. Storage architecture: 64 GB EVM USB-C**
+
+I recommend **APFS** because your primary development machine is macOS and the workspace will contain databases, model weights and emulator files.
+
+
+
+Important
+
+&#x20;Formatting erases the USB drive. APFS is not natively writable on Windows. If you need Windows compatibility, use exFAT for shared data, but keep emulator runtime files on APFS or the Mac's internal SSD.
+
+
+
+### **Step 1 — Identify the USB drive**
+
+Connect the EVM drive and execute:
+
+```
+diskutil list
+```
+
+Identify the physical USB disk by its size and device information.
+
+For example, if it is `/dev/disk4`, format it with:
+
+```
+diskutil eraseDisk APFS AAOS_LAB GPT /dev/disk4
+```
+
+**Do not copy this example blindly.** Replace `disk4` with the verified USB disk identifier, not your Mac's internal disk.
+
+Verify:
+
+```
+diskutil info /Volumes/AAOS_LAB
+df -h /Volumes/AAOS_LAB
+```
+
+### **Step 2 — Create the complete filesystem**
+
+Run:
+
+```
+export LAB="/Volumes/AAOS_LAB"
+
+mkdir -p "$LAB"/{android-sdk,avd,workspace}
+mkdir -p "$LAB"/AI/{models,ollama-models,vision,sensor,llm}
+mkdir -p "$LAB"/Vehicle/{can-bus,telemetry,simulation}
+mkdir -p "$LAB"/Storage/{database,logs,cache,backups}
+mkdir -p "$LAB"/Applications/{apk,source}
+mkdir -p "$LAB"/Tools/{scripts,bin}
+mkdir -p "$LAB"/Documentation
+```
+
+Your target filesystem:
+
+```
+AAOS_LAB/
+│
+├── android-sdk/
+├── avd/
+│
+├── AI/
+│   ├── models/
+│   │   ├── vision/
+│   │   ├── sensor/
+│   │   └── llm/
+│   ├── ollama-models/
+│   ├── vision/
+│   ├── sensor/
+│   └── llm/
+│
+├── Vehicle/
+│   ├── can-bus/
+│   ├── telemetry/
+│   └── simulation/
+│
+├── Storage/
+│   ├── database/
+│   ├── logs/
+│   ├── cache/
+│   └── backups/
+│
+├── Applications/
+│   ├── apk/
+│   └── source/
+│
+├── Tools/
+│   ├── scripts/
+│   └── bin/
+│
+└── Documentation/
+```
+
+### **Step 3 — Configure the portable environment**
+
+Create:
+
+```
+cat > "$LAB/Tools/env.sh" <<'EOF'
+export AAOS_LAB="/Volumes/AAOS_LAB"
+export ANDROID_HOME="$AAOS_LAB/android-sdk"
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
+export ANDROID_AVD_HOME="$AAOS_LAB/avd"
+export OLLAMA_MODELS="$AAOS_LAB/AI/ollama-models"
+export AAOS_DATA="$AAOS_LAB/Storage"
+export PYTHONUNBUFFERED=1
+
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+EOF
+```
+
+Activate it:
+
+```
+source /Volumes/AAOS_LAB/Tools/env.sh
+```
+
+Check:
+
+```
+echo "$AAOS_LAB"
+echo "$ANDROID_HOME"
+echo "$ANDROID_AVD_HOME"
+```
+
+The important principle is that the drive owns the workspace and persistent data, while the Mac provides compute resources.
+
+## **4. Install the development dependencies**
+
+Open Terminal.
+
+### **Step 4.1 — Install Homebrew if necessary**
+
+Check:
+
+```
+brew --version
+```
+
+If it is not installed:
+
+```
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+```
+
+### **Step 4.2 — Install development tools**
+
+```
+brew install python@3.11 git cmake
+```
+
+Check your processor:
+
+```
+uname -m
+```
+
+Expected:
+
+```
+arm64
+```
+
+### **Step 4.3 — Create Python environment on USB**
+
+```
+source /Volumes/AAOS_LAB/Tools/env.sh
+
+cd "$AAOS_LAB/workspace"
+
+python3.11 -m venv "$AAOS_LAB/Tools/python-env"
+
+source "$AAOS_LAB/Tools/python-env/bin/activate"
+
+python -m pip install --upgrade pip
+```
+
+Install the initial AI and API dependencies:
+
+```
+pip install \
+  fastapi \
+  uvicorn \
+  python-multipart \
+  numpy \
+  opencv-python-headless \
+  ultralytics \
+  requests
+```
+
+This gives you:
+
+- FastAPI for the local AI service.
+- OpenCV for image processing.
+- YOLO for object detection.
+- NumPy for sensor analysis.
+- Requests for local LLM communication.
+
+The first installation requires internet. Afterward, the Python environment can operate offline.
+
+## **5. Implement the Edge AI service**
+
+We will implement three independent AI modules:
+
+[Building a Real-Time Object Recognizer Using YOLOv10 Nano and a Webcam | by Souradip Pal | devdotcom | Medium](https://images.openai.com/static-rsc-4/pxIdm7G_eXaGgh9XKWkQhsKO9d6pkFlrlN-5Ag9n-boIerL3aNwGBvxstv7EQWMzMNrYcWDObDh7E0uYk5lE0fNvXekVFFn-9D0FRhcqc_c9neo87ZdHUvShEjxXDYL6NkQKIkdk3k97koMSa0rXXJJ5i_Wjb2pymaXhUvdQFw0?purpose=inline)
+
+**A. Vision AI**
+
+YOLO object detection
+
+Detect cars, people, traffic lights and other supported objects.
+
+[Visualizing nuScenes Data with Foxglove](https://images.openai.com/static-rsc-4/iGYco5ATITjxV8pAXxOgWBNzL7DMpJD5-J9vXczlti3rWeKjMofd-2zizsRXcWWYp0IbAb3VVT-cSCkuu6hj_I10VHCS3L69-WKrxN7Ond0ddPIIzYg1yKZ7ijaxLHUJyh4uUquRCOj_WbfxN8g9qk5s9tCuGfWJ6ZdEOFbiKkw?purpose=inline)
+
+**B. Sensor AI**
+
+Anomaly detection
+
+Analyse vehicle telemetry and detect abnormal sensor values.
+
+[The $0 AI Stack: Every Free Tool You Need to Run AI Locally in 2026 | by FelixNg | AI for Life | Mar, 2026 | Medium](https://images.openai.com/static-rsc-4/hkNAvqYZBWKb3FcpfJoKAL_C11yXDw5bEg2zMZVRyrPB9To1nyr9iKdFnBdabTBcCm3h6xNyaVcXCFnSg6MP-5B8YUgeD8TV2LeHLDnss48_M0kO0lvWn7uv-2o27MlPO69H4ppHfLpC26yLQjQtv-LaHMuAMY9ept0HOHlPoSY?purpose=inline)
+
+**C. Local LLM**
+
+Offline inference
+
+Query a local model for automotive diagnostics and assistance.
+
+### **Step 5.1 — Create the AI backend**
+
+Execute:
+
+```
+source /Volumes/AAOS_LAB/Tools/env.sh
+
+cd "$AAOS_LAB/workspace"
+
+cat > main.py <<'PY'
+import os
+from functools import lru_cache
+
+import cv2
+import numpy as np
+import requests
+
+from fastapi import FastAPI, File, UploadFile, HTTPException
+from pydantic import BaseModel
+
+app = FastAPI(title="AAOS Edge AI Lab", version="1.0.0")
+
+OLLAMA_URL = "http://127.0.0.1:11434/api/generate"
+LLM_MODEL = "qwen2.5:1.5b"
+
+
+@app.get("/health")
+def health():
+    return {
+        "status": "online",
+        "lab": "AAOS Edge AI Portable Lab",
+        "modules": ["vision", "sensor", "llm"]
+    }
+
+
+@lru_cache(maxsize=1)
+def load_vision_model():
+    from ultralytics import YOLO
+    return YOLO("yolo11n.pt")
+
+
+@app.post("/vision/detect")
+async def vision_detect(file: UploadFile = File(...)):
+    content = await file.read()
+
+    image = cv2.imdecode(
+        np.frombuffer(content, dtype=np.uint8),
+        cv2.IMREAD_COLOR
+    )
+
+    if image is None:
+        raise HTTPException(400, "Invalid image")
+
+    try:
+        model = load_vision_model()
+        result = model.predict(image, verbose=False)[0]
+
+        detections = []
+
+        for box in result.boxes:
+            class_id = int(box.cls[0])
+            detections.append({
+                "class": result.names[class_id],
+                "confidence": round(float(box.conf[0]), 4),
+                "box": [
+                    round(float(v), 2)
+                    for v in box.xyxy[0].tolist()
+                ]
+            })
+
+        return {
+            "module": "vision",
+            "objects_detected": len(detections),
+            "detections": detections
+        }
+
+    except Exception as exc:
+        raise HTTPException(500, str(exc))
+
+
+class SensorRequest(BaseModel):
+    sensor: str
+    values: list[float]
+    threshold: float = 3.0
+
+
+@app.post("/sensor/analyze")
+def sensor_analyze(data: SensorRequest):
+    values = np.asarray(data.values, dtype=float)
+
+    if len(values) < 5 or not np.all(np.isfinite(values)):
+        raise HTTPException(400, "Provide at least 5 finite readings")
+
+    median = float(np.median(values))
+    mad = float(np.median(np.abs(values - median)))
+
+    if mad > 1e-9:
+        scores = 0.6745 * np.abs(values - median) / mad
+    else:
+        std = float(np.std(values))
+        scores = (
+            np.abs(values - median) / std
+            if std > 1e-9 else np.zeros_like(values)
+        )
+
+    indices = np.where(scores > data.threshold)[0].tolist()
+
+    return {
+        "module": "sensor",
+        "sensor": data.sensor,
+        "baseline_median": median,
+        "anomaly_count": len(indices),
+        "anomaly_indices": indices,
+        "anomaly_values": values[indices].tolist(),
+        "scores": scores.round(3).tolist()
+    }
+
+
+class LLMRequest(BaseModel):
+    prompt: str
+
+
+@app.post("/llm/generate")
+def llm_generate(data: LLMRequest):
+    try:
+        response = requests.post(
+            OLLAMA_URL,
+            json={
+                "model": LLM_MODEL,
+                "prompt": data.prompt,
+                "stream": False
+            },
+            timeout=180
+        )
+
+        response.raise_for_status()
+
+        return {
+            "module": "llm",
+            "model": LLM_MODEL,
+            "response": response.json()["response"]
+        }
+
+    except requests.RequestException as exc:
+        raise HTTPException(
+            503,
+            "Local LLM unavailable. Start Ollama and load the model."
+        ) from exc
+PY
+```
+
+This creates a real working inference API. The sensor module is a statistical anomaly detector; it is a baseline for later training on actual vehicle sensor datasets.
+
+### **Step 5.2 — Install Ollama for local LLM inference**
+
+Download the official Apple Silicon-compatible application:
+
+[Ollama for macOS](https://ollama.com/download?utm_source=chatgpt.com).
+
+Install it, then verify:
+
+```
+ollama --version
+```
+
+For portable model storage, launch the Ollama server from Terminal rather than relying on the default GUI service.
+
+In Terminal 1:
+
+```
+source /Volumes/AAOS_LAB/Tools/env.sh
+
+ollama serve
+```
+
+Keep this terminal open.
+
+In Terminal 2:
+
+```
+source /Volumes/AAOS_LAB/Tools/env.sh
+
+ollama pull qwen2.5:1.5b
+```
+
+Verify:
+
+```
+ollama list
+```
+
+Your LLM model files will be stored in:
+
+```
+/Volumes/AAOS_LAB/AI/ollama-models/
+```
+
+Ollama supports Apple M-series processors and configurable model storage.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://github.com\&sz=32)
+
+GitHub+1
+
+
+
+The first model download requires internet. Once downloaded, local inference can work without internet.
+
+### **Step 5.3 — Start the AI backend**
+
+In another terminal:
+
+```
+source /Volumes/AAOS_LAB/Tools/env.sh
+
+source "$AAOS_LAB/Tools/python-env/bin/activate"
+
+cd "$AAOS_LAB/workspace"
+
+cd "$AAOS_LAB/AI/models/vision"
+
+uvicorn main:app \
+  --app-dir "$AAOS_LAB/workspace" \
+  --host 127.0.0.1 \
+  --port 8000
+```
+
+The first vision request downloads the YOLO model weights if they are not already available. They will be cached in the working directory on the USB drive.
+
+Your local API will be available at:
+
+[AAOS Edge AI API documentation](http://127.0.0.1:8000/docs?utm_source=chatgpt.com).
+
+## **6. Connect Android Automotive OS**
+
+Step 6
+
+Install Android Studio:
+
+[Android Studio official download](https://developer.android.com/studio?utm_source=chatgpt.com).
+
+In SDK Manager, install:
+
+- Android SDK Platform Tools
+- Android Emulator
+- Android SDK Command-line Tools
+- Android Automotive with Google APIs, API 35 Extension 15, ARM64 image, if offered by your SDK version.
+
+Google documents the ARM64 AAOS image and the Automotive virtual device creation process.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://developer.android.com\&sz=32)
+
+Android Developers+1
+
+
+
+### **Configure the emulator**
+
+Set the AVD environment before creating the virtual device:
+
+```
+source /Volumes/AAOS_LAB/Tools/env.sh
+
+/Applications/Android\ Studio.app/Contents/MacOS/studio
+```
+
+In Device Manager:
+
+1. Create Virtual Device.
+2. Select Automotive.
+3. Choose Automotive 1080p landscape.
+4. Select the ARM64 AAOS image.
+5. Name it `AAOS_EDGE_AI`.
+6. Allocate approximately 3 GB RAM initially.
+7. Start the emulator.
+
+Your Mac has 16 GB RAM, which is the documented minimum for Android Studio plus Emulator. Avoid running multiple emulators or large AI models simultaneously.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://developer.android.com\&sz=32)
+
+Android Developers
+
+
+
+### **Connect the emulator to the AI backend**
+
+With the emulator running:
+
+```
+adb devices
+```
+
+Then:
+
+```
+adb reverse tcp:8000 tcp:8000
+```
+
+Inside an Android application, your local AI backend is now accessible at:
+
+```
+http://127.0.0.1:8000
+```
+
+For an Android debug build, permit local HTTP traffic using `android:usesCleartextTraffic="true"` in the application manifest. Do not use this setting for a production release.
+
+This architecture allows your AAOS application to call the Mac-hosted AI services without an internet connection.
+
+## **7. Implement persistent filesystem storage**
+
+We should not lose AI results when you unplug the drive.
+
+Let's add a SQLite event database to your USB.
+
+Run:
+
+```
+source /Volumes/AAOS_LAB/Tools/env.sh
+
+cat > "$AAOS_LAB/Tools/scripts/init_storage.py" <<'PY'
+import sqlite3
+from pathlib import Path
+
+db = Path("/Volumes/AAOS_LAB/Storage/database/events.db")
+db.parent.mkdir(parents=True, exist_ok=True)
+
+with sqlite3.connect(db) as con:
+    con.execute("""
+        CREATE TABLE IF NOT EXISTS ai_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+            module TEXT NOT NULL,
+            result TEXT NOT NULL
+        )
+    """)
+
+print("Persistent AI database initialized:", db)
+PY
+
+python "$AAOS_LAB/Tools/scripts/init_storage.py"
+```
+
+This establishes a persistent database at:
+
+```
+AAOS_LAB/
+└── Storage/
+    └── database/
+        └── events.db
+```
+
+Now add automatic recording of vision and sensor API results to `main.py`:
+
+```
+python - <<'PY'
+from pathlib import Path
+
+p = Path("/Volumes/AAOS_LAB/workspace/main.py")
+s = p.read_text()
+
+s = s.replace(
+    "import os\n",
+    "import os\nimport sqlite3\nimport json\n"
+)
+
+s = s.replace(
+    "from pydantic import BaseModel\n",
+    "from pydantic import BaseModel\nfrom fastapi.responses import Response\n"
+)
+
+anchor = 'app = FastAPI(title="AAOS Edge AI Lab", version="1.0.0")'
+
+storage = '''
+DB_PATH = "/Volumes/AAOS_LAB/Storage/database/events.db"
+
+@app.middleware("http")
+async def persist_ai_results(request, call_next):
+    response = await call_next(request)
+    body = b"".join([chunk async for chunk in response.body_iterator])
+
+    if request.url.path.startswith(("/vision/", "/sensor/")):
+        with sqlite3.connect(DB_PATH) as db:
+            db.execute("""
+                INSERT INTO ai_events(module, result)
+                VALUES (?, ?)
+            """, (
+                request.url.path.split("/")[1],
+                body.decode("utf-8", errors="replace")
+            ))
+
+    headers = {
+        k: v for k, v in response.headers.items()
+        if k.lower() not in ("content-length", "content-type")
+    }
+
+    return Response(
+        content=body,
+        status_code=response.status_code,
+        headers=headers,
+        media_type=response.media_type
+    )
+'''
+
+if "async def persist_ai_results" not in s:
+    s = s.replace(anchor, anchor + "\n" + storage)
+
+p.write_text(s)
+print("Persistent AI event recording enabled.")
+PY
+```
+
+Restart your FastAPI server after this change.
+
+This records successful and unsuccessful vision/sensor API responses in SQLite. It deliberately excludes LLM prompts and responses from the event database.
+
+## **8. Execute the three AI tests**
+
+Testing phase
+
+### **Test A — Vision AI**
+
+Take a photograph containing a vehicle, person or other recognizable object.
+
+Run:
+
+```
+curl -X POST \
+  http://127.0.0.1:8000/vision/detect \
+  -F "file=@/path/to/your/image.jpg"
+```
+
+Expected response structure:
+
+```
+{
+  "module": "vision",
+  "objects_detected": 2,
+  "detections": [
+    {
+      "class": "car",
+      "confidence": 0.92,
+      "box": [100, 120, 400, 300]
+    }
+  ]
+}
+```
+
+The numbers above are illustrative, not measured results.
+
+### **Test B — Sensor AI**
+
+Send simulated vehicle telemetry:
+
+```
+curl -X POST \
+  http://127.0.0.1:8000/sensor/analyze \
+  -H "Content-Type: application/json" \
+  -d '{
+    "sensor": "engine_temperature",
+    "values": [90, 91, 90, 92, 91, 90, 150],
+    "threshold": 3
+  }'
+```
+
+The system should flag the unusually high reading.
+
+You can later extend this module to analyse:
+
+- Engine temperature
+- Vehicle speed
+- RPM
+- Accelerometer readings
+- Gyroscope readings
+- Battery voltage
+- Vibration patterns
+
+These simulated values are for software testing, not automotive safety thresholds.
+
+### **Test C — Local LLM**
+
+Run:
+
+```
+curl -X POST \
+  http://127.0.0.1:8000/llm/generate \
+  -H "Content-Type: application/json" \
+  -d '{
+    "prompt": "Explain how an automotive edge AI system detects engine overheating."
+  }'
+```
+
+The response should come from your locally downloaded Qwen model.
+
+### **Test D — Verify persistent storage**
+
+Run:
+
+```
+sqlite3 /Volumes/AAOS_LAB/Storage/database/events.db \
+"SELECT id, timestamp, module FROM ai_events;"
+```
+
+You should see the recorded vision and sensor API events.
+
+## **9. Online + offline hybrid operation**
+
+**Online mode**
+
+Connected
+
+- Download models and updates.
+- Access online documentation.
+- Retrieve datasets.
+- Update application dependencies.
+
+  **Offline mode**
+
+  Local inference
+- YOLO object detection.
+- Sensor anomaly analysis.
+- Local LLM inference.
+- SQLite storage.
+- AAOS application testing.
+
+The local AI services do not require internet once the models and dependencies are downloaded.
+
+One distinction: this first implementation runs AI locally on your MacBook, communicating with the AAOS emulator. It is not yet executing all AI inference inside the Android Automotive device.
+
+For the next stage, use LiteRT to integrate vision and sensor models directly into Android applications. Its official documentation covers Android CPU, GPU and supported NPU acceleration.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://developers.google.com\&sz=32)
+
+Google for Developers+1
+
+
+
+## **10. AAOS integration tests**
+
+Once the emulator is running, execute:
+
+```
+source /Volumes/AAOS_LAB/Tools/env.sh
+
+adb devices
+
+adb shell getprop ro.build.version.release
+
+adb shell getprop ro.build.characteristics
+
+adb reverse tcp:8000 tcp:8000
+```
+
+Then open the emulator browser and navigate to:
+
+```
+http://127.0.0.1:8000/health
+```
+
+You should receive the AI service health response.
+
+For your future Android application, use:
+
+```
+private const val AI_BASE_URL = "http://127.0.0.1:8000"
+```
+
+The app can then call:
+
+```
+POST /vision/detect
+POST /sensor/analyze
+POST /llm/generate
+GET  /health
+```
+
+Use the emulator's reverse port forwarding while developing.
+
+## **11. Portable launch script**
+
+Let's make starting your lab easier.
+
+Create:
+
+```
+cat > /Volumes/AAOS_LAB/Tools/scripts/start-lab.sh <<'EOF'
+#!/bin/bash
+
+set -e
+
+LAB="/Volumes/AAOS_LAB"
+
+if [ ! -d "$LAB" ]; then
+    echo "AAOS USB drive is not mounted."
+    exit 1
+fi
+
+source "$LAB/Tools/env.sh"
+source "$LAB/Tools/python-env/bin/activate"
+
+echo "AAOS Portable Lab"
+echo "================="
+echo "USB storage: $LAB"
+echo "Python: $(python --version)"
+echo "Android SDK: $ANDROID_HOME"
+
+echo ""
+echo "Checking Ollama..."
+
+if ! curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then
+    echo "Start Ollama in another terminal first."
+    exit 1
+fi
+
+echo "Ollama is available."
+
+echo ""
+echo "Starting Edge AI API..."
+
+cd "$LAB/AI/models/vision"
+
+exec uvicorn main:app \
+    --app-dir "$LAB/workspace" \
+    --host 127.0.0.1 \
+    --port 8000
+EOF
+
+chmod +x /Volumes/AAOS_LAB/Tools/scripts/start-lab.sh
+```
+
+After starting Ollama, launch your lab using:
+
+```
+/Volumes/AAOS_LAB/Tools/scripts/start-lab.sh
+```
+
+## **12. Final verification checklist**
+
+**AAOS implementation checklist**
+
+# **0/11**
+
+USB drive mounts as AAOS_LAB
+
+Portable directory structure created
+
+Python environment installed
+
+Android Studio and SDK configured
+
+AAOS ARM64 emulator boots
+
+Ollama local model downloaded
+
+Vision AI detects objects
+
+Sensor AI identifies anomalies
+
+LLM answers offline prompts
+
+SQLite records persist on USB
+
+AAOS emulator connects to AI API
+
+## **13. Important engineering considerations**
+
+- **USB performance:** A conventional pen drive may be slow under emulator and AI workloads. Keep at least 10 GB free. If emulator performance is poor, move its AVD data to the internal SSD while retaining persistent AI data on USB.
+- **Safe removal:** Stop the emulator, Ollama, Python server and other processes using the drive before ejecting it.
+- **Offline operation:** Test offline only after downloading the model weights and dependencies.
+- **Real vehicle testing:** Simulated telemetry does not replace actual CAN bus data, automotive hardware, safety validation or OEM-specific HAL integration.
+- **Security:** Keep the development API bound to localhost. Do not expose it publicly without authentication and transport security.
+
+## **14. What we are building toward**
+
+## **AAOS Edge AI Portable Lab**
+
+TARGET ARCHITECTURE · VERSION 1.0
+
+**Automotive OS**
+
+AAOS emulator
+
+**Computer Vision**
+
+YOLO inference
+
+**Sensor Intelligence**
+
+Anomaly detection
+
+**Local LLM**
+
+Qwen 2.5 1.5B
+
+**Persistent storage**
+
+SQLite + local model files + telemetry + application source
+
+Hybrid online/offline development
+
+### **My recommended next engineering milestone**
+
+Move from Mac-hosted AI inference to **on-device AI inference inside AAOS using LiteRT**, then introduce Vehicle HAL simulation and eventually Qualcomm automotive hardware integration.
+
+Useful official references:
+
+- [Android for Cars development](https://developer.android.com/training/cars?utm_source=chatgpt.com)
+- [AOSP Automotive documentation](https://source.android.com/docs/automotive?utm_source=chatgpt.com)
+- [LiteRT development](https://developers.google.com/edge/litert/overview?utm_source=chatgpt.com)
+- [Ollama source and documentation](https://github.com/ollama/ollama?utm_source=chatgpt.com)
+
+**One important distinction:** Your first milestone is a working portable AI development lab, not a production-ready automotive OS image. The latter requires target-specific kernel, HAL, drivers and hardware validation.
+
+Let's implement this one stage at a time, starting with the USB filesystem and verifying that your Mac recognizes it correctly.
