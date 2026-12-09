@@ -41,6 +41,37 @@ class PhoneRelayServer(
 
     val pairingToken: String get() = token
 
+    fun enqueueCommand(text: String): Long {
+        val id = database.insert("text", text, "")
+        try { persistEventToUsb(id, "text", text, "") }
+        catch (error: Exception) { onStatus("Request queued for the IVI, but EVM export failed: ${error.message ?: "storage error"}") }
+        return id
+    }
+
+    fun enqueueControl(action: String): Long {
+        require(action in setOf("up", "down", "left", "right", "select", "back", "home", "apps", "maps", "spotify"))
+        val id = database.insert("control", action, "")
+        try { persistEventToUsb(id, "control", action, "") }
+        catch (error: Exception) { onStatus("Control sent to the IVI, but EVM export failed: ${error.message ?: "storage error"}") }
+        return id
+    }
+
+    fun archiveVoice(bytes: ByteArray): String {
+        require(bytes.isNotEmpty() && bytes.size <= MAX_AUDIO_BYTES)
+        val fileName = "voice-${System.currentTimeMillis()}-${SecureRandom().nextInt(100000)}.m4a"
+        val storedFileName = selectedTree()?.let { tree ->
+            writeUsbFile(tree, "Storage/voice", fileName, "audio/mp4", bytes)
+            "Storage/voice/$fileName"
+        } ?: run {
+            File(voiceDirectory, fileName).writeBytes(bytes)
+            fileName
+        }
+        val id = database.insert("voice", "", storedFileName)
+        try { persistEventToUsb(id, "voice", "", storedFileName) }
+        catch (error: Exception) { onStatus("Voice clip saved, but EVM event export failed: ${error.message ?: "storage error"}") }
+        return storedFileName
+    }
+
     fun start() {
         if (running) return
         running = true
@@ -136,17 +167,20 @@ class PhoneRelayServer(
             respondJson(output, 400, JSONObject().put("error", "incomplete body"))
             return
         }
-        val text = try { JSONObject(String(payload, StandardCharsets.UTF_8)).optString("text").trim() }
+        val command = try { JSONObject(String(payload, StandardCharsets.UTF_8)) }
         catch (_: Exception) {
             respondJson(output, 400, JSONObject().put("error", "body must be JSON"))
             return
         }
-        if (text.isBlank() || text.length > 2000) {
+        val kind = command.optString("kind", "text").trim()
+        val text = if (kind == "control") command.optString("action").trim() else command.optString("text").trim()
+        val allowedControls = setOf("up", "down", "left", "right", "select", "back", "home", "apps", "maps", "spotify")
+        if (kind !in setOf("text", "control") || text.isBlank() || text.length > 2000 || (kind == "control" && text !in allowedControls)) {
             respondJson(output, 400, JSONObject().put("error", "text must contain 1 to 2000 characters"))
             return
         }
-        val id = database.insert("text", text, "")
-        try { persistEventToUsb(id, "text", text, "") }
+        val id = database.insert(kind, text, "")
+        try { persistEventToUsb(id, kind, text, "") }
         catch (error: Exception) { onStatus("Event is queued on the phone, but EVM export failed: ${error.message ?: "storage error"}") }
         respondJson(output, 201, JSONObject().put("accepted", true).put("event_id", id))
     }

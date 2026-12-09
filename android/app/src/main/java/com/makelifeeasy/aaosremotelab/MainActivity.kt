@@ -19,6 +19,8 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.ViewGroup
+import android.graphics.Color
+import android.content.res.ColorStateList
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -51,6 +53,8 @@ class MainActivity : Activity() {
     private var logView: TextView? = null
     private var endpointField: EditText? = null
     private var tokenField: EditText? = null
+    private var savedRelayAddress = "http://10.0.2.2:8765"
+    private var savedPairingCode = ""
     private var stopRelayButton: Button? = null
     private var copyPairingButton: Button? = null
     private var pairingInfo = ""
@@ -81,36 +85,39 @@ class MainActivity : Activity() {
 
     private fun showHome() {
         val root = column()
-        root.addView(title("AAOS Remote Lab"))
-        root.addView(body("Choose the role for this device. Install this same prototype on your Samsung phone and the AAOS emulator."))
-        root.addView(button("Remote control") { showConnection(role = Role.REMOTE) })
-        root.addView(button("IVI display") { showConnection(role = Role.IVI) })
-        setContentView(root)
+        root.addView(body("PHONE COMPANION  ·  CONNECTS TO A SEPARATE IVI").apply { setTextColor(Color.rgb(73, 202, 173)); textSize = 12f })
+        root.addView(title("AAOS Remote"))
+        root.addView(body("This app belongs on your phone. The in-car display runs separately; connect both devices over the same private Wi-Fi."))
+        root.addView(body("QUICK SETUP\n1  Open Phone Remote and start the relay.\n2  Copy pairing info into the IVI display.\n3  Send a place or use the remote controls.\n4  Confirm navigation on the IVI before Maps opens."))
+        root.addView(button("Open Phone Remote") { showConnection(role = Role.REMOTE) })
+        setScreen(root)
     }
 
     private fun showConnection(role: Role) {
         polling = false
         val root = column()
+        root.addView(body(if (role == Role.REMOTE) "STEP 1 OF 2  ·  PHONE SETUP" else "STEP 2 OF 2  ·  IVI RECEIVER").apply { setTextColor(Color.rgb(73, 202, 173)); textSize = 12f })
         root.addView(title(if (role == Role.REMOTE) "Phone remote" else "IVI display"))
         root.addView(body(if (role == Role.REMOTE) {
-            "Use typed requests or speech recognition. Start the phone relay to connect the IVI directly over local Wi-Fi."
+            "Keep this screen open while connected. Start the relay, copy the pairing line, then send a place or route change. The IVI will ask before opening directions."
         } else {
-            "The IVI receives requests, speaks prompts, and can hand a confirmed destination to Google Maps. This prototype does not control vehicle systems."
+            "Paste the pairing line from the phone. Both devices must be on the same private Wi-Fi. Requests appear here and need confirmation before Maps opens."
         }))
 
         endpointField = null
         tokenField = null
         if (role == Role.IVI) {
-            endpointField = editText("Phone relay address", "http://10.0.2.2:8765")
+            endpointField = editText("Phone relay address", savedRelayAddress)
             root.addView(endpointField)
-            tokenField = editText("Phone pairing code", "")
+            tokenField = editText("Phone pairing code", savedPairingCode)
             root.addView(tokenField)
         }
 
         if (role == Role.REMOTE) {
+            root.addView(body("1  Start relay   →   2  Copy pairing info   →   3  Send request"))
             root.addView(button("Select EVM folder") { selectUsbFolder() })
             root.addView(body(selectedDriveDescription()))
-            root.addView(button("Start phone relay") { startPhoneRelay() })
+            root.addView(button("1 · Start phone relay") { startPhoneRelay() })
             copyPairingButton = button("Copy pairing info") { copyPairingInfo() }.apply {
                 isEnabled = pairingInfo.isNotBlank()
             }
@@ -119,19 +126,27 @@ class MainActivity : Activity() {
                 isEnabled = phoneRelayServer != null
             }
             root.addView(stopRelayButton)
-            commandField = editText("Example: Where would you like to go?", "")
+            commandField = editText("Type a place, e.g. Chennai, or ‘avoid tolls’", "")
             root.addView(commandField)
-            root.addView(button("Send request") { sendTextCommand() })
-            root.addView(button("Start voice recording") { requestRecordingPermissionAndStart() })
-            root.addView(button("Stop and send recording") { finishRecordingAndUpload() })
-            root.addView(button("Speak request") { requestSpeechPermissionAndStart() })
+            root.addView(button("3 · Send destination or route change") { sendTextCommand() })
+            root.addView(button("Speak a request") { requestSpeechPermissionAndStart() })
+            root.addView(body("IVI CONTROLS  ·  Navigate the in-car screen"))
+            root.addView(remoteControlPad())
+            root.addView(button("HOME") { sendControlAction("home") })
+            root.addView(button("APPS") { sendControlAction("apps") })
+            root.addView(button("GOOGLE MAPS") { sendControlAction("maps") })
+            root.addView(button("SPOTIFY") { sendControlAction("spotify") })
+            root.addView(button("BACK") { sendControlAction("back") })
+            root.addView(button("Record and archive audio") { requestRecordingPermissionAndStart() })
+            root.addView(button("Stop recording and send") { finishRecordingAndUpload() })
         } else {
             mapsAdapter = GoogleMapsAdapter(this)
             root.addView(button("Ask where to go") { speak("Where would you like to go today?") })
             destinationField = editText("Confirm destination before navigating", "")
             root.addView(destinationField)
             root.addView(button("Start Google Maps navigation") { navigateToConfirmedDestination() })
-            root.addView(button("Start receiving requests") { startPolling() })
+            root.addView(button("Start receiving phone requests") { startPolling() })
+            root.addView(button("Apps · Google Maps and Spotify") { showAppsScreen() })
             root.addView(button("List files from remote USB") { listRemoteFiles() })
         }
         root.addView(button("Back") { polling = false; showHome() })
@@ -144,7 +159,7 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this)
         scroll.addView(logView)
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        setContentView(root)
+        setScreen(root)
     }
 
     private fun sendTextCommand() {
@@ -153,10 +168,62 @@ class MainActivity : Activity() {
             appendStatus("Enter a request first.")
             return
         }
-        val payload = JSONObject().put("text", text).toString().toByteArray(Charsets.UTF_8)
-        runRequest("POST", "/api/commands", payload, "application/json") { response ->
-            appendStatus("Request sent: $response")
+        val server = phoneRelayServer
+        if (server == null) {
+            appendStatus("Start the phone relay first, then send this request.")
+            return
         }
+        commandField?.setText("")
+        appendStatus("Sending request to IVI: $text")
+        executor.execute {
+            try {
+                val id = server.enqueueCommand(text)
+                mainHandler.post { appendStatus("Request #$id queued for IVI.") }
+            } catch (error: Exception) {
+                mainHandler.post { appendStatus("Could not queue request: ${error.message ?: "storage error"}") }
+            }
+        }
+    }
+
+    private fun sendControlAction(action: String) {
+        val server = phoneRelayServer
+        if (server == null) {
+            appendStatus("Start the phone relay first to control the IVI.")
+            return
+        }
+        executor.execute {
+            try {
+                val id = server.enqueueControl(action)
+                mainHandler.post { appendStatus("IVI control #$id sent: ${action.uppercase(Locale.ROOT)}") }
+            } catch (error: Exception) {
+                mainHandler.post { appendStatus("Could not send IVI control: ${error.message ?: "storage error"}") }
+            }
+        }
+    }
+
+    private fun remoteControlPad(): LinearLayout {
+        val pad = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        fun row(vararg cells: Pair<String, String?>) {
+            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+            cells.forEach { (label, action) ->
+                val key = Button(this).apply {
+                    text = label
+                    isAllCaps = false
+                    textSize = 17f
+                    setTextColor(Color.rgb(5, 26, 24))
+                    backgroundTintList = ColorStateList.valueOf(Color.rgb(73, 202, 173))
+                    minHeight = 56
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(5, 4, 5, 4) }
+                    setOnClickListener { action?.let(::sendControlAction) }
+                }
+                line.addView(key)
+            }
+            pad.addView(line)
+        }
+        row("" to null, "▲ UP" to "up", "" to null)
+        row("◀ LEFT" to "left", "SELECT" to "select", "RIGHT ▶" to "right")
+        row("" to null, "▼ DOWN" to "down", "" to null)
+        return pad
     }
 
     private fun selectUsbFolder() {
@@ -400,9 +467,13 @@ class MainActivity : Activity() {
     }
 
     private fun extractDestination(text: String): String? {
-        val match = Regex("^(?:navigate to|take me to|go to|directions to)\\s+(.+)$", RegexOption.IGNORE_CASE)
-            .find(text.trim()) ?: return null
-        return match.groupValues.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() && it.length <= 200 }
+        val cleaned = text.trim()
+        val match = Regex("^(?:navigate to|take me to|please take me to|go to|directions to|directions for|find|I want to go to)\\s+(.+)$", RegexOption.IGNORE_CASE)
+            .find(cleaned)
+        val destination = match?.groupValues?.getOrNull(1)?.trim() ?: cleaned.takeIf {
+            !it.lowercase(Locale.ROOT).matches(Regex("^(avoid|allow|stop|end|cancel|help|where|what)\\b.*"))
+        }
+        return destination?.takeIf { it.isNotEmpty() && it.length <= 200 }
     }
 
     private fun speak(text: String) {
@@ -461,15 +532,19 @@ class MainActivity : Activity() {
                 appendStatus("Recording was empty; nothing was sent.")
                 return
             }
-            appendStatus("Sending voice clip (${file.length()} bytes)…")
-            val config = relayConfig()
+            val server = phoneRelayServer
+            if (server == null) {
+                appendStatus("Start the phone relay before recording a clip for the IVI.")
+                return
+            }
+            appendStatus("Saving voice clip (${file.length()} bytes)…")
             executor.execute {
                 try {
-                    val response = request(config, "POST", "/api/voice", file.readBytes(), "audio/mp4")
+                    val stored = server.archiveVoice(file.readBytes())
                     file.delete()
-                    mainHandler.post { appendStatus("Voice clip sent. Transcription is not connected yet. $response") }
+                    mainHandler.post { appendStatus("Voice clip archived: $stored. Use Speak a request to send recognized words to the IVI.") }
                 } catch (error: Exception) {
-                    mainHandler.post { appendStatus("Voice upload failed: ${error.message}") }
+                    mainHandler.post { appendStatus("Voice archive failed: ${error.message ?: "storage error"}") }
                 }
             }
         } catch (error: Exception) {
@@ -517,7 +592,11 @@ class MainActivity : Activity() {
                 }
                 if (received.isNotEmpty()) mainHandler.post {
                     received.forEach { (kind, content) ->
-                        if (kind == "text") handleRemoteRequest(content) else appendStatus("$kind: $content")
+                        when (kind) {
+                            "text" -> handleRemoteRequest(content)
+                            "control" -> handlePhoneControl(content)
+                            else -> appendStatus("$kind: $content")
+                        }
                     }
                 }
             } catch (error: Exception) {
@@ -526,6 +605,52 @@ class MainActivity : Activity() {
                 mainHandler.postDelayed({ pollOnce() }, POLL_INTERVAL_MS)
             }
         }
+    }
+
+    private fun handlePhoneControl(action: String) {
+        when (action) {
+            "up", "down", "left", "right" -> {
+                val direction = when (action) {
+                    "up" -> android.view.View.FOCUS_UP
+                    "down" -> android.view.View.FOCUS_DOWN
+                    "left" -> android.view.View.FOCUS_LEFT
+                    else -> android.view.View.FOCUS_RIGHT
+                }
+                val current = currentFocus ?: window.decorView
+                current.focusSearch(direction)?.requestFocus()
+                appendStatus("IVI focus moved $action.")
+            }
+            "select" -> if (currentFocus?.performClick() == true) appendStatus("IVI selection activated.") else appendStatus("Select an item on the IVI first.")
+            "home" -> try {
+                startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+            } catch (_: Exception) { showHome() }
+            "apps" -> showAppsScreen()
+            "maps" -> launchVehicleApp("com.google.android.apps.maps", "Google Maps")
+            "spotify" -> launchVehicleApp("com.spotify.music", "Spotify")
+            "back" -> if (polling) showConnection(Role.IVI) else showHome()
+            else -> appendStatus("Unsupported IVI control: $action")
+        }
+    }
+
+    private fun showAppsScreen() {
+        val root = column()
+        root.addView(body("IVI APP LAUNCHER").apply { setTextColor(Color.rgb(73, 202, 173)); textSize = 12f })
+        root.addView(title("Apps"))
+        root.addView(body("Only apps available and approved for this vehicle can be opened while driving."))
+        root.addView(button("Google Maps") { launchVehicleApp("com.google.android.apps.maps", "Google Maps") })
+        root.addView(button("Spotify") { launchVehicleApp("com.spotify.music", "Spotify") })
+        root.addView(button("Back to IVI") { showConnection(Role.IVI) })
+        setScreen(root)
+    }
+
+    private fun launchVehicleApp(packageName: String, displayName: String) {
+        val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+        if (launchIntent == null) {
+            appendStatus("$displayName is not installed or not available on this IVI.")
+            return
+        }
+        try { startActivity(launchIntent) }
+        catch (error: Exception) { appendStatus("Could not open $displayName: ${error.message ?: "vehicle policy blocked launch"}") }
     }
 
     private fun runRequest(method: String, path: String, payload: ByteArray?, contentType: String?, onSuccess: (String) -> Unit) {
@@ -553,6 +678,8 @@ class MainActivity : Activity() {
             throw IllegalStateException("relay address must start with http:// or https://")
         }
         if (token.isBlank()) throw IllegalStateException("pairing token is missing")
+        savedRelayAddress = base
+        savedPairingCode = token
         return RelayConfig(base, token)
     }
 
@@ -589,17 +716,30 @@ class MainActivity : Activity() {
         orientation = LinearLayout.VERTICAL
         setPadding(22, 20, 22, 20)
         gravity = Gravity.CENTER_HORIZONTAL
+        setBackgroundColor(Color.rgb(11, 18, 29))
+    }
+
+    private fun setScreen(content: LinearLayout) {
+        setContentView(ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(Color.rgb(11, 18, 29))
+            addView(content)
+        })
     }
 
     private fun title(text: String) = TextView(this).apply {
         this.text = text
         textSize = 27f
+        setTextColor(Color.rgb(240, 247, 249))
+        setTypeface(null, android.graphics.Typeface.BOLD)
         setPadding(0, 8, 0, 18)
     }
 
     private fun body(text: String) = TextView(this).apply {
         this.text = text
         textSize = 16f
+        setTextColor(Color.rgb(174, 191, 202))
+        setLineSpacing(4f, 1f)
         setPadding(0, 0, 0, 14)
     }
 
@@ -607,7 +747,10 @@ class MainActivity : Activity() {
         hint = hintText
         setText(initial)
         textSize = 16f
+        setTextColor(Color.WHITE)
+        setHintTextColor(Color.rgb(126, 145, 157))
         setSingleLine(true)
+        setBackgroundTintList(ColorStateList.valueOf(Color.rgb(59, 81, 95)))
         setPadding(12, 10, 12, 10)
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             bottomMargin = 8
@@ -617,6 +760,10 @@ class MainActivity : Activity() {
     private fun button(label: String, action: () -> Unit) = Button(this).apply {
         text = label
         textSize = 16f
+        isAllCaps = false
+        setTextColor(Color.rgb(5, 26, 24))
+        backgroundTintList = ColorStateList.valueOf(Color.rgb(73, 202, 173))
+        minHeight = 54
         setOnClickListener { action() }
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             bottomMargin = 5

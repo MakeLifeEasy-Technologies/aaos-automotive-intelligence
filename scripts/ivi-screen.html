@@ -9,7 +9,7 @@
     :root { color-scheme: dark; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; background: #080d12; color: #f1f5f8; }
-    .screen { width: min(100vw, 1600px); min-height: 100vh; margin: auto; display: grid; grid-template-rows: 68px 1fr 72px; background: radial-gradient(ellipse at 62% 42%, #14222b 0, #0b1218 55%, #080d12 100%); }
+    .screen { width: min(100vw, 1920px); min-height: 100vh; margin: auto; display: grid; grid-template-rows: 68px 1fr 54px; background: radial-gradient(ellipse at 55% 42%, #14242d 0, #0b1218 58%, #080d12 100%); }
     header, footer { display: flex; align-items: center; justify-content: space-between; padding: 0 34px; border-color: #24333c; }
     header { border-bottom: 1px solid #24333c; }
     footer { border-top: 1px solid #24333c; color: #93a5af; font-size: 13px; }
@@ -19,11 +19,11 @@
     .status { display: flex; align-items: center; gap: 9px; color: #a8b7bf; font-size: 13px; }
     .dot { width: 9px; height: 9px; border-radius: 99px; background: #77848b; }
     .dot.online { background: #3dd6a4; box-shadow: 0 0 12px #3dd6a466; }
-    main { display: grid; grid-template-columns: minmax(280px, .88fr) minmax(420px, 1.12fr); gap: clamp(24px, 4vw, 70px); padding: clamp(24px, 5vh, 52px) clamp(28px, 5vw, 72px); align-items: center; }
-    .assistant { max-width: 560px; }
-    h1 { margin: 10px 0 12px; font-size: clamp(32px, 4vw, 56px); font-weight: 570; line-height: 1.08; letter-spacing: -.035em; }
+    main { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(340px, .7fr); gap: clamp(18px, 2vw, 32px); padding: clamp(18px, 2.4vw, 38px); align-items: stretch; }
+    .assistant { max-width: none; min-height: 580px; align-self: stretch; padding: clamp(24px, 3vw, 48px); border: 1px solid #31434d; border-radius: 26px; background: linear-gradient(145deg, #101d25ee, #0d171eef); box-shadow: 0 30px 90px #0006; display:flex; flex-direction:column; justify-content:center; }
+    h1 { margin: 22px 0 12px; font-size: clamp(38px, 4vw, 68px); font-weight: 570; line-height: 1.04; letter-spacing: -.04em; }
     .subtitle { color: #a0afb7; font-size: clamp(15px, 1.45vw, 19px); line-height: 1.55; margin: 0 0 30px; }
-    .prompt { border-left: 3px solid #34b59b; padding: 12px 0 12px 18px; margin: 28px 0; color: #dce8e8; font-size: clamp(19px, 2vw, 26px); line-height: 1.35; }
+    .prompt { border-left: 3px solid #34b59b; padding: 16px 0 16px 20px; margin: 25px 0; color: #e3eeee; font-size: clamp(20px, 2vw, 30px); line-height: 1.35; }
     .destination { color: #77d6bd; font-weight: 600; overflow-wrap: anywhere; }
     .actions { display: flex; flex-wrap: wrap; gap: 11px; margin: 20px 0 18px; }
     button { appearance: none; border: 1px solid #3a4b54; border-radius: 14px; padding: 13px 17px; min-height: 48px; background: #18252d; color: #eff8f7; font-size: 15px; font-weight: 600; cursor: pointer; }
@@ -31,7 +31,7 @@
     button.primary { background: #38bea1; color: #06130f; border-color: #38bea1; }
     button.primary:hover { background: #55d2b5; }
     button:disabled { opacity: .42; cursor: default; }
-    .card { padding: 22px; border: 1px solid #263740; border-radius: 20px; background: linear-gradient(145deg, #111c23dd, #101920dd); box-shadow: 0 24px 70px #0005; }
+    .card { padding: clamp(18px, 2vw, 28px); border: 1px solid #263740; border-radius: 24px; background: linear-gradient(145deg, #111c23f2, #101920f2); box-shadow: 0 24px 70px #0005; align-self:stretch; }
     .card h2 { margin: 0 0 16px; font-size: 15px; font-weight: 600; color: #b8c7ce; }
     .connect { display: grid; gap: 10px; }
     input { width: 100%; height: 46px; padding: 0 13px; border: 1px solid #35464f; border-radius: 11px; outline: none; background: #091117; color: #edf5f5; font-size: 14px; }
@@ -45,7 +45,14 @@
     .chip { border: 1px solid #34564f; border-radius: 50px; color: #9ce0ce; padding: 6px 10px; font-size: 11px; }
     .chip.off { border-color: #36434a; color: #73838b; }
     .disclaimer { color: #82929a; font-size: 11px; }
-    @media (max-width: 800px) { .screen { grid-template-rows: 58px 1fr 56px; } header, footer { padding: 0 18px; } main { grid-template-columns: 1fr; gap: 16px; padding: 24px 18px; align-content: start; } .assistant { max-width: none; } h1 { font-size: 34px; } .subtitle { margin-bottom: 14px; } .prompt { margin: 14px 0; font-size: 20px; } .card { padding: 16px; } .feed { max-height: 110px; } }
+    .app-drawer { display: none; grid-template-columns: repeat(2, minmax(120px, 1fr)); gap: 12px; margin: 24px 0; }
+    .app-drawer.visible { display: grid; }
+    .app-tile { min-height: 118px; display: grid; place-items: center; gap: 7px; background: #14232c; border: 1px solid #30434d; font-size: 16px; }
+    .app-tile span { font-size: 28px; }
+    .app-tile:focus, .app-tile.selected { outline: 3px solid #45cfad; outline-offset: 2px; }
+    .cockpit-tag { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border: 1px solid #263740; border-radius: 12px; background: #101a20; color: #9aabb3; font-size: 11px; letter-spacing: .12em; }
+    .activity-title { margin: 18px 0 0; color: #8fa2ac; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+    @media (max-width: 800px) { .screen { grid-template-rows: 58px 1fr 56px; } header, footer { padding: 0 18px; } main { grid-template-columns: 1fr; gap: 16px; padding: 18px; align-content: start; } .assistant { min-height: 460px; padding: 22px; } h1 { font-size: 34px; } .subtitle { margin-bottom: 14px; } .prompt { margin: 14px 0; font-size: 20px; } .card { padding: 16px; } .feed { max-height: 180px; } }
   </style>
 </head>
 <body>
@@ -56,30 +63,35 @@
     </header>
     <main>
       <section class="assistant">
-        <div class="eyebrow">Mac IVI display preview · parked demo</div>
-        <h1 id="headline">Where would you like to go today?</h1>
-        <p class="subtitle">Send a destination or route change from the phone remote. I’ll repeat the request and wait for your confirmation before opening directions.</p>
-        <div class="prompt" id="spoken-prompt">Pair the phone remote to begin.</div>
+        <div class="cockpit-tag"><span>IN-CAR DISPLAY · PREVIEW</span><span>● <span id="screen-mode">NAVIGATION</span></span></div>
+        <h1 id="headline">Welcome to your drive</h1>
+        <p class="subtitle">Choose Google Maps or Spotify, or send a place from the phone remote. Navigation requests are repeated here for confirmation.</p>
+        <div class="prompt" id="spoken-prompt">Connect the phone remote to sync requests and controls.</div>
         <div class="actions">
           <button id="ask-button">Ask where to go</button>
           <button id="confirm-button" class="primary" disabled>Confirm &amp; open Maps</button>
         </div>
+        <div id="app-drawer" class="app-drawer visible" aria-label="IVI apps">
+          <button class="app-tile" data-app="maps"><span>📍</span>Google Maps</button>
+          <button class="app-tile" data-app="spotify"><span>♫</span>Spotify</button>
+        </div>
         <div class="chips" id="route-chips"></div>
       </section>
       <section class="card">
-        <h2>Connect the phone remote</h2>
+        <h2>Pair phone remote</h2>
         <div class="connect">
           <input id="pairing-info" type="text" placeholder="Paste pairing info copied from the phone" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
           <button id="connect-button" class="primary">Connect phone</button>
           <div class="hint">On the phone: Remote control → Start phone relay → Copy pairing info. Paste the copied line here. Keep both devices on the same private Wi‑Fi and leave the phone app open.</div>
           <div id="error" class="error"></div>
         </div>
-        <div id="event-feed" class="feed"><div class="event"><small>Assistant</small>Connect the phone to receive driver requests.</div></div>
+        <div class="activity-title">Live phone activity</div>
+        <div id="event-feed" class="feed"><div class="event"><small>System</small>Connect the phone to see requests and IVI controls here.</div></div>
       </section>
     </main>
     <footer>
-      <span>Voice input comes from the paired phone. Confirm destinations while parked.</span>
-      <span class="disclaimer">Browser preview · Google Maps opens in a browser tab</span>
+      <span>Phone remote controls the preview. Confirm navigation before opening Maps.</span>
+      <span class="disclaimer">Mac preview only · not a production vehicle interface</span>
     </footer>
   </div>
   <script>
@@ -87,6 +99,7 @@
     let cursor = 0;
     let pendingDestination = "";
     const avoid = new Set();
+    let selectedApp = 0;
     let connected = false;
     const say = (text) => {
       if (!("speechSynthesis" in window)) return;
@@ -117,9 +130,11 @@
     };
     const processText = (text) => {
       const normalized = text.trim().toLowerCase();
-      const destinationMatch = /^(?:navigate to|take me to|go to|directions to)\s+(.+)$/i.exec(text.trim());
+      const destinationMatch = /^(?:navigate to|take me to|please take me to|go to|directions to|directions for|find|I want to go to)\s+(.+)$/i.exec(text.trim());
       if (destinationMatch && destinationMatch[1].length <= 200) {
         pendingDestination = destinationMatch[1].trim();
+        $("app-drawer").classList.remove("visible");
+        $("screen-mode").textContent = "NAVIGATION";
         $("headline").textContent = "Please confirm your destination";
         $("spoken-prompt").innerHTML = `I heard <span class="destination"></span>. Is that right?`;
         $("spoken-prompt").querySelector(".destination").textContent = pendingDestination;
@@ -140,6 +155,7 @@
         enabled ? avoid.add(route) : avoid.delete(route);
         renderChips();
         const response = enabled ? `Okay, I’ll avoid ${route}.` : `Okay, I’ll allow ${route}.`;
+        $("screen-mode").textContent = "ROUTE OPTIONS";
         $("headline").textContent = "Route preference updated";
         $("spoken-prompt").textContent = response;
         say(response);
@@ -148,14 +164,65 @@
       if (normalized === "stop navigation" || normalized === "end navigation") {
         pendingDestination = "";
         $("confirm-button").disabled = true;
+        $("screen-mode").textContent = "HOME";
         $("headline").textContent = "Navigation request stopped";
         $("spoken-prompt").textContent = "Okay, I’ve cleared the pending route.";
         say("Okay, I’ve cleared the pending route.");
         return;
       }
+      if (text.trim().length > 0 && text.trim().length <= 200 && !/^(avoid|allow|stop|end|cancel|help|where|what)\b/i.test(text.trim())) {
+        pendingDestination = text.trim();
+        $("app-drawer").classList.remove("visible");
+        $("screen-mode").textContent = "NAVIGATION";
+        $("headline").textContent = "Please confirm your destination";
+        $("spoken-prompt").innerHTML = `I heard <span class="destination"></span>. Is that right?`;
+        $("spoken-prompt").querySelector(".destination").textContent = pendingDestination;
+        $("confirm-button").disabled = false;
+        say(`I heard ${pendingDestination}. Please confirm before I open directions.`);
+        return;
+      }
       const prompt = "I can help with a destination or route options like avoiding tolls. Please try again.";
       $("spoken-prompt").textContent = prompt;
       say(prompt);
+    };
+    const launchApp = (name, fromPhone = false) => {
+      if (name === "maps") {
+        if (pendingDestination && fromPhone) {
+          $("headline").textContent = "Confirm your route on the IVI";
+          $("spoken-prompt").textContent = `Review the route to ${pendingDestination}, then select Confirm & open Maps on this display.`;
+        } else if (pendingDestination) $("confirm-button").click();
+        else if (fromPhone) window.location.assign("https://www.google.com/maps");
+        else window.open("https://www.google.com/maps", "_blank", "noopener");
+      } else if (name === "spotify") {
+        if (fromPhone) window.location.assign("https://open.spotify.com");
+        else window.open("https://open.spotify.com", "_blank", "noopener");
+      }
+    };
+    const processControl = (action) => {
+      const drawer = $("app-drawer");
+      if (action === "home") {
+        drawer.classList.add("visible");
+        $("screen-mode").textContent = "HOME";
+        $("headline").textContent = "Welcome to your drive";
+        $("spoken-prompt").textContent = "Choose an app or send a destination from your phone.";
+      } else if (action === "apps") {
+        drawer.classList.add("visible");
+        $("screen-mode").textContent = "APPS";
+        $("headline").textContent = "Your apps";
+        $("spoken-prompt").textContent = "Use the phone’s directional buttons and Select to open an app.";
+        document.querySelectorAll(".app-tile")[selectedApp]?.focus();
+      } else if (action === "back") {
+        drawer.classList.remove("visible");
+        $("screen-mode").textContent = "HOME";
+      } else if (["left", "right", "up", "down"].includes(action) && drawer.classList.contains("visible")) {
+        const tiles = [...document.querySelectorAll(".app-tile")];
+        selectedApp = (selectedApp + (action === "left" || action === "up" ? tiles.length - 1 : 1)) % tiles.length;
+        tiles[selectedApp]?.focus();
+      } else if (action === "select" && drawer.classList.contains("visible")) {
+        const tiles = [...document.querySelectorAll(".app-tile")];
+        launchApp(tiles[selectedApp]?.dataset.app || "maps", true);
+      } else if (action === "maps" || action === "spotify") launchApp(action, true);
+      addEvent("Phone control", action.toUpperCase());
     };
     const poll = async () => {
       try {
@@ -166,6 +233,8 @@
           if (event.kind === "text") {
             addEvent("Driver request", event.content || "");
             processText(event.content || "");
+          } else if (event.kind === "control") {
+            processControl(event.content || "");
           } else if (event.kind === "voice") {
             const message = `Voice clip archived: ${event.file_name || "recording"}. Use Speak request on the phone for live transcription.`;
             addEvent("Voice recording", message);
@@ -202,9 +271,9 @@
         cursor = 0;
         $("error").textContent = "Connected. Send a destination from the phone.";
         setStatus(true, "");
-        $("headline").textContent = "Where would you like to go today?";
-        $("spoken-prompt").textContent = "I’m listening through your paired phone remote.";
-        say("Where would you like to go today?");
+        $("headline").textContent = "Ready when you are";
+        $("spoken-prompt").textContent = "Phone remote connected. Choose an app or send a destination.";
+        say("Phone remote connected. Ready when you are.");
       } catch (error) {
         $("error").textContent = error.message;
         setStatus(false, error.message);
@@ -228,6 +297,7 @@
       say(`Opening directions to ${pendingDestination}.`);
       $("confirm-button").disabled = true;
     });
+    document.querySelectorAll(".app-tile").forEach((tile, index) => tile.addEventListener("click", () => { selectedApp = index; launchApp(tile.dataset.app); }));
     const tick = () => { $("clock").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); };
     renderChips(); tick(); window.setInterval(tick, 10000); poll(); pollStatus();
   </script>

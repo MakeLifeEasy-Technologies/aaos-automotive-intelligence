@@ -1,24 +1,25 @@
 # AAOS Remote Lab — User Manual
 
-This manual covers the Galaxy phone remote, the EVM USB drive, and the Mac IVI browser preview. The preview is a development screen, not an AAOS emulator. It receives phone requests, speaks prompts using the Mac browser, and opens Google Maps in a browser tab after confirmation.
+This guide covers installing the refreshed phone remote from the AAOS_LAB USB drive and pairing it with the Mac IVI preview. The Mac page is a development preview, not an in-car production interface. It can display phone requests, show remote controls, and open Google Maps or Spotify web pages.
 
-## 1. Install or update the phone app
+## 1. Install the refreshed phone app
 
-The latest debug APK is stored on the EVM at:
+The APK is stored on the EVM at `AAOS_LAB/Applications/apk/aaos-remote-lab-debug.apk`.
 
-```text
-Applications/apk/aaos-remote-lab-debug.apk
-```
+1. On the phone, stop the phone relay if it is running.
+2. Open **Settings → Apps → AAOS Remote Lab → Uninstall** and remove the older app.
+3. Safely eject **AAOS_LAB** from the Mac, then connect the USB-C drive to the phone.
+4. On the phone, open **My Files → USB storage → AAOS_LAB → Applications → apk**.
+5. Tap `aaos-remote-lab-debug.apk`, choose **Install**, and approve the prompt. If Android blocks it, open the prompt’s **Settings**, allow **My Files** to install unknown apps, return to the APK, and retry.
+6. Open **AAOS Remote**. The app is the phone remote; it no longer asks you to choose an IVI role.
 
-1. In Finder, eject `AAOS_LAB` from the Mac.
-2. Connect the EVM to the Galaxy M17e with its USB-C port.
-3. Open **My Files → USB storage / AAOS_LAB → Applications → apk**.
-4. Tap `aaos-remote-lab-debug.apk`, then tap **Install** or **Update**.
-5. If Android blocks it, open the prompt’s **Settings**, allow **My Files** to install unknown apps, return to the APK, and retry.
+If Android says the app cannot be installed, check that the old app was uninstalled and that the APK finished copying to the EVM before ejecting it.
 
-## 2. Give the app access to the EVM
+## 2. Optional: enable EVM recording storage
 
-1. Open **AAOS Remote Lab → Remote control**.
+The EVM is only needed to export recorded audio and event snapshots. It is not needed for Wi-Fi pairing or text requests.
+
+1. Open **AAOS Remote → Open Phone Remote**.
 2. Tap **Select EVM folder**.
 3. Choose the `AAOS_LAB` root if Android allows it, then tap **Use this folder → Allow**.
 4. If Android does not allow the drive root, choose a writable folder on the EVM, such as `workspace/aaos-edge-lab`.
@@ -52,10 +53,14 @@ Keep the Terminal process running while you use the preview. The pairing code is
 
 ## 5. Send a destination or route change
 
-From the phone’s **Remote control** screen:
+From the phone’s **Remote control** screen, tap **Start phone relay**, then tap **Copy pairing info** and paste that line into the IVI. Keep the phone app open and awake while using this development relay; locking the phone may pause it. Enter a place such as `Chennai` and tap **Send destination or route change**. The phone should report the request was queued; the Mac IVI preview’s **Live phone activity** panel should show it as it arrives.
 
-- For text, enter `navigate to Chennai` and tap **Send request**.
-- For speech, tap **Speak request**, say `navigate to Chennai`, and wait for the recognized text to be sent.
+You can also use **Speak a request** to recognize and send words. In the phone’s **IVI controls** pad, use the directional buttons and **Select** to navigate the IVI app screen. **Home**, **Apps**, **Google Maps**, **Spotify**, and **Back** send matching controls to the connected IVI. On the Mac preview, Apps opens the preview app drawer; Maps and Spotify open their web experiences. On Android IVI, Maps and Spotify open only when installed and allowed by the vehicle.
+
+The destination flow still repeats the request on the IVI and waits for confirmation before opening directions. From the phone remote:
+
+- For text, enter `Chennai` or `navigate to Chennai` and tap **Send destination or route change**.
+- For speech, tap **Speak a request**, say `navigate to Chennai`, and wait for the recognized text to be sent.
 - Route options include `avoid tolls`, `allow tolls`, `avoid highways`, `allow highways`, `avoid ferries`, and `allow ferries`.
 
 The Mac screen speaks the prompt and asks you to confirm a destination. Select **Confirm & open Maps** to open Google Maps directions in a browser tab. Route choices are kept on the preview screen and included with the next directions request.

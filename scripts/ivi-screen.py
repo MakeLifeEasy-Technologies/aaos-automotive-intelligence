@@ -11,7 +11,7 @@ import time
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlparse
 from urllib.request import Request, urlopen
 
@@ -183,9 +183,13 @@ def normalize_pairing_code(value: str) -> str:
 
 
 def connection_error_message(error: Exception) -> str:
+    if isinstance(error, HTTPError) and error.code == 401:
+        return "The phone rejected this pairing code. Restart the phone relay, copy its current pairing info, and paste it again."
     reason = error.reason if isinstance(error, URLError) else error
     if isinstance(reason, (ConnectionRefusedError, OSError)) and getattr(reason, "errno", None) == errno.ECONNREFUSED:
         return "Connection refused. On the phone, tap Start phone relay and use its exact http://IP:8765 address. Keep both devices on the same Wi-Fi."
+    if isinstance(reason, OSError) and getattr(reason, "errno", None) in {errno.EHOSTUNREACH, errno.ENETUNREACH}:
+        return "The phone address is unreachable from this Mac. Reconnect both devices to the same private Wi-Fi, restart the phone relay, and paste its newly copied address and code. Check that the Wi-Fi allows devices to reach each other."
     if isinstance(error, TimeoutError) or isinstance(reason, TimeoutError):
         return "Connection timed out. Check that both devices are on the same Wi-Fi and that the phone relay is still running."
     return str(error)[:240]
