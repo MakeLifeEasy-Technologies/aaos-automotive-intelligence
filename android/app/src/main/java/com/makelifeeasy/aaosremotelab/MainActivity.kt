@@ -2,6 +2,7 @@ package com.makelifeeasy.aaosremotelab
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -20,10 +21,12 @@ import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.ViewGroup
 import android.graphics.Color
+import android.graphics.Bitmap
 import android.content.res.ColorStateList
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONArray
@@ -34,6 +37,8 @@ import java.net.URL
 import java.net.URLEncoder
 import java.util.Locale
 import java.util.concurrent.Executors
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.MultiFormatWriter
 
 class MainActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
@@ -57,6 +62,8 @@ class MainActivity : Activity() {
     private var savedPairingCode = ""
     private var stopRelayButton: Button? = null
     private var copyPairingButton: Button? = null
+    private var qrPairingButton: Button? = null
+    private var pairingInfoView: TextView? = null
     private var pairingInfo = ""
     private var commandField: EditText? = null
     private var destinationField: EditText? = null
@@ -64,9 +71,11 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.rgb(11, 18, 29)
+        window.navigationBarColor = Color.rgb(11, 18, 29)
         selectedDriveUri = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
             .getString(KEY_DRIVE_TREE_URI, null)?.let(Uri::parse)
-        showHome()
+        showPhoneRemoteScreen()
     }
 
     override fun onDestroy() {
@@ -84,16 +93,14 @@ class MainActivity : Activity() {
     }
 
     private fun showHome() {
-        val root = column()
-        root.addView(body("PHONE COMPANION  ·  CONNECTS TO A SEPARATE IVI").apply { setTextColor(Color.rgb(73, 202, 173)); textSize = 12f })
-        root.addView(title("AAOS Remote"))
-        root.addView(body("This app belongs on your phone. The in-car display runs separately; connect both devices over the same private Wi-Fi."))
-        root.addView(body("QUICK SETUP\n1  Open Phone Remote and start the relay.\n2  Copy pairing info into the IVI display.\n3  Send a place or use the remote controls.\n4  Confirm navigation on the IVI before Maps opens."))
-        root.addView(button("Open Phone Remote") { showConnection(role = Role.REMOTE) })
-        setScreen(root)
+        showPhoneRemoteScreen()
     }
 
     private fun showConnection(role: Role) {
+        if (role == Role.REMOTE) {
+            showPhoneRemoteScreen()
+            return
+        }
         polling = false
         val root = column()
         root.addView(body(if (role == Role.REMOTE) "STEP 1 OF 2  ·  PHONE SETUP" else "STEP 2 OF 2  ·  IVI RECEIVER").apply { setTextColor(Color.rgb(73, 202, 173)); textSize = 12f })
@@ -161,6 +168,120 @@ class MainActivity : Activity() {
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setScreen(root)
     }
+
+    private fun showPhoneRemoteScreen() {
+        polling = false
+        val root = column().apply { setPadding(dp(18), dp(18), dp(18), dp(24)) }
+        root.addView(body("AAOS REMOTE  ·  PHONE COMPANION").apply {
+            setTextColor(Color.rgb(95, 218, 188)); textSize = 12f; letterSpacing = .14f
+        })
+        root.addView(title("Your drive,\nconnected."))
+        root.addView(body("Pair once, then send a destination or control the IVI from this screen."))
+
+        val pairing = panel("01  CONNECT YOUR IVI", "Phone and IVI need the same Wi‑Fi or phone hotspot.")
+        pairing.addView(button("Start phone relay") { startPhoneRelay() })
+        pairingInfoView = TextView(this).apply {
+            text = if (pairingInfo.isBlank()) "Pairing details appear here after the relay starts." else pairingInfo
+            textSize = 13f
+            setTextColor(Color.rgb(190, 211, 219))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = rounded(Color.rgb(14, 24, 37), Color.rgb(43, 61, 78), 12)
+        }
+        pairing.addView(pairingInfoView)
+        copyPairingButton = compactButton("Copy details") { copyPairingInfo() }.apply { isEnabled = pairingInfo.isNotBlank() }
+        qrPairingButton = compactButton("Show pairing QR") { showPairingQr() }.apply { isEnabled = pairingInfo.isNotBlank() }
+        pairing.addView(buttonRow(copyPairingButton!!, qrPairingButton!!))
+        stopRelayButton = compactButton("Stop relay") { stopPhoneRelay() }.apply { isEnabled = phoneRelayServer != null }
+        pairing.addView(stopRelayButton)
+        root.addView(pairing)
+
+        val request = panel("02  SEND A REQUEST", "Type a place name or a route change. The IVI will show what it heard.")
+        commandField = editText("Try Chennai or avoid tolls", "")
+        request.addView(commandField)
+        request.addView(button("Send to IVI  →") { sendTextCommand() })
+        request.addView(compactButton("Speak a request", "🎙") { requestSpeechPermissionAndStart() })
+        root.addView(request)
+
+        val controls = panel("03  IVI CONTROLS", "Use the directional pad to move through the IVI screen.")
+        controls.addView(remoteControlPad())
+        controls.addView(actionGrid())
+        root.addView(controls)
+
+        val storage = panel("OPTIONAL  ·  EVM STORAGE", "Only needed for audio recordings and event exports.")
+        storage.addView(compactButton("Choose EVM folder", "▣") { selectUsbFolder() })
+        storage.addView(body(selectedDriveDescription()))
+        val recordingRow = buttonRow(
+            compactButton("Record audio", "●") { requestRecordingPermissionAndStart() },
+            compactButton("Stop & save", "■") { finishRecordingAndUpload() },
+        )
+        storage.addView(recordingRow)
+        root.addView(storage)
+
+        val activity = panel("ACTIVITY", "Recent phone and relay messages")
+        logView = TextView(this).apply {
+            text = "Relay is off. Start it to connect this phone to the IVI."
+            textSize = 13f
+            setTextColor(Color.rgb(178, 195, 205))
+            setLineSpacing(dp(3).toFloat(), 1f)
+        }
+        activity.addView(logView)
+        root.addView(activity)
+        setScreen(root)
+    }
+
+    private fun actionGrid(): LinearLayout {
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        grid.addView(buttonRow(
+            compactButton("HOME", "⌂") { sendControlAction("home") },
+            compactButton("APPS", "▦") { sendControlAction("apps") },
+        ))
+        grid.addView(buttonRow(
+            compactButton("MAPS", "⌖") { sendControlAction("maps") },
+            compactButton("SPOTIFY", "♫") { sendControlAction("spotify") },
+        ))
+        grid.addView(compactButton("BACK") { sendControlAction("back") })
+        return grid
+    }
+
+    private fun panel(heading: String, description: String): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(15), dp(16), dp(16))
+        background = rounded(Color.rgb(17, 29, 44), Color.rgb(38, 56, 73), 20)
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = dp(13)
+        }
+        addView(body(heading).apply { setTextColor(Color.rgb(95, 218, 188)); textSize = 12f; setTypeface(null, android.graphics.Typeface.BOLD) })
+        addView(body(description).apply { textSize = 14f })
+    }
+
+    private fun buttonRow(vararg buttons: Button): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        buttons.forEach { button ->
+            (button.layoutParams as? LinearLayout.LayoutParams)?.apply { width = 0; weight = 1f }
+            addView(button)
+        }
+    }
+
+    private fun compactButton(label: String, icon: String? = null, action: () -> Unit): Button = Button(this).apply {
+        text = if (icon.isNullOrBlank()) label else "$icon  $label"
+        textSize = 14f
+        isAllCaps = false
+        setTextColor(Color.rgb(230, 241, 244))
+        backgroundTintList = ColorStateList.valueOf(Color.rgb(35, 53, 69))
+        minHeight = dp(48)
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            setMargins(dp(3), dp(4), dp(3), dp(4))
+        }
+        setOnClickListener { action() }
+    }
+
+    private fun rounded(fill: Int, stroke: Int, radiusDp: Int) = android.graphics.drawable.GradientDrawable().apply {
+        setColor(fill)
+        cornerRadius = dp(radiusDp).toFloat()
+        setStroke(dp(1), stroke)
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun sendTextCommand() {
         val text = commandField?.text?.toString()?.trim().orEmpty()
@@ -278,12 +399,14 @@ class MainActivity : Activity() {
         val addresses = server.localIpv4Addresses()
         pairingInfo = addresses.firstOrNull()?.let { "http://$it:8765 | ${server.pairingToken}" }.orEmpty()
         copyPairingButton?.isEnabled = pairingInfo.isNotBlank()
+        qrPairingButton?.isEnabled = pairingInfo.isNotBlank()
+        pairingInfoView?.text = if (pairingInfo.isBlank()) "No local address found. Connect to a hotspot or Wi-Fi and start the relay again." else pairingInfo
         appendStatus("Pairing code: ${server.pairingToken}.")
         if (addresses.isEmpty()) {
             appendStatus("No local IPv4 address found. Connect the phone to the same private Wi-Fi as the IVI.")
         } else {
             appendStatus("IVI relay address options: ${addresses.joinToString { "http://$it:8765" }}")
-            appendStatus("Tap Copy pairing info, then paste the copied line into the Mac IVI page.")
+            appendStatus("Show pairing QR to scan with the Mac camera, or copy the details into the IVI page.")
         }
         appendStatus("Keep this app open. IVI requests still require confirmation in this prototype.")
     }
@@ -298,11 +421,49 @@ class MainActivity : Activity() {
         appendStatus("Pairing info copied. Paste it into the Mac IVI page.")
     }
 
+    private fun showPairingQr() {
+        if (pairingInfo.isBlank()) {
+            appendStatus("Start the phone relay before showing its QR code.")
+            return
+        }
+        try {
+            val size = 720
+            val matrix = MultiFormatWriter().encode(pairingInfo, BarcodeFormat.QR_CODE, size, size)
+            val pixels = IntArray(size * size)
+            for (y in 0 until size) for (x in 0 until size) {
+                pixels[y * size + x] = if (matrix[x, y]) Color.BLACK else Color.WHITE
+            }
+            val bitmap = Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
+            val image = ImageView(this).apply {
+                setImageBitmap(bitmap)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                background = rounded(Color.WHITE, Color.rgb(214, 224, 230), 16)
+            }
+            val content = column().apply {
+                addView(image, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(280)))
+                addView(body("On the Mac IVI preview, choose Scan QR and point the Mac camera at this code. Copy details remains available as a fallback.").apply {
+                    textSize = 14f; setPadding(dp(4), dp(14), dp(4), dp(4))
+                })
+            }
+            AlertDialog.Builder(this)
+                .setTitle("Pair with your IVI")
+                .setView(content)
+                .setPositiveButton("Done", null)
+                .setNeutralButton("Copy details") { _, _ -> copyPairingInfo() }
+                .show()
+        } catch (error: Exception) {
+            appendStatus("Could not create pairing QR: ${error.message ?: "unknown error"}")
+        }
+    }
+
     private fun stopPhoneRelay() {
         phoneRelayServer?.stop()
         phoneRelayServer = null
         pairingInfo = ""
         copyPairingButton?.isEnabled = false
+        qrPairingButton?.isEnabled = false
+        pairingInfoView?.text = "Relay stopped. Start it again to create pairing info."
         stopRelayButton?.isEnabled = false
         appendStatus("Phone relay stopped.")
     }
@@ -714,8 +875,8 @@ class MainActivity : Activity() {
 
     private fun column(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(22, 20, 22, 20)
-        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(dp(18), dp(18), dp(18), dp(24))
+        gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         setBackgroundColor(Color.rgb(11, 18, 29))
     }
 

@@ -5,7 +5,7 @@ An early Android Automotive edge-AI lab prototype. One Android app has **Remote 
 ## What works in the current code
 
 - The phone can host a token-paired HTTP relay while the app is open. The Mac/IVI emulator and phone need to be on the same reachable private Wi-Fi network.
-- The latest phone build can copy the phone relay address and short pairing code together. Paste that single line into the Mac preview.
+- Phone Remote shows a QR code containing the current phone relay address and pairing code. The Mac preview can scan it with the Mac camera; manual copy/paste remains available.
 - Phone Remote queues typed requests locally for the paired IVI, accepts a place name such as `Chennai`, and supports Android speech recognition that sends recognized text. Speech recognition may use an installed online service; `EXTRA_PREFER_OFFLINE` is a preference, not a guarantee of on-device recognition.
 - Phone Remote includes a directional pad plus Home, Apps, Google Maps, Spotify, and Back controls. The Mac preview reflects these actions and lists incoming requests in its live activity panel. The phone app is the remote; the separate IVI display belongs on the car or in the Mac preview.
 - The IVI mode polls for commands, speaks prompts, recognizes a small set of destination and route-option phrases, and asks the driver to confirm a destination before handing it to Google Maps.

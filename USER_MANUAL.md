@@ -1,6 +1,6 @@
 # AAOS Remote Lab — User Manual
 
-This guide covers installing the refreshed phone remote from the AAOS_LAB USB drive and pairing it with the Mac IVI preview. The Mac page is a development preview, not an in-car production interface. It can display phone requests, show remote controls, and open Google Maps or Spotify web pages.
+This guide covers installing AAOS Remote 0.3.0 from the AAOS_LAB USB drive and pairing it with the Mac IVI preview. The Mac page is a development preview, not an in-car production interface. It can display phone requests, show remote controls, and open Google Maps or Spotify web pages.
 
 ## 1. Install the refreshed phone app
 
@@ -29,10 +29,10 @@ The first microphone request appears when you use **Speak request** or start rec
 
 ## 3. Start the phone relay
 
-1. Connect the phone and Mac to the same private Wi‑Fi network.
+1. Connect the phone and Mac to the same private Wi‑Fi network. For a demo, turn on the phone hotspot and connect the Mac to it; the Mac can use the phone’s mobile data.
 2. In the phone app’s **Remote control** screen, tap **Start phone relay**.
-3. Tap **Copy pairing info** and keep the app open. It copies the phone relay address and pairing code together.
-4. On the Mac IVI preview page, paste the copied line into **Paste pairing info copied from the phone**, then tap **Connect phone**.
+3. Tap **Show pairing QR**. Keep the relay screen open. The QR contains the phone’s current relay address and pairing code.
+4. On the Mac IVI preview page, choose **Scan QR with Mac camera**, allow camera access, and point the Mac camera at the phone’s QR. If scanning is unavailable, tap **Copy details** on the phone and paste the line into the Mac page instead.
 
 The latest app uses a 12-character code with unambiguous letters and digits. Older APKs do not have the copy button; install the current APK from the EVM to get it.
 
@@ -46,7 +46,7 @@ The latest app uses a 12-character code with unambiguous letters and digits. Old
    ```
 
 2. Open **http://127.0.0.1:8766** in Safari or Chrome.
-3. Paste the pairing info copied from the phone, then select **Connect phone**.
+3. Scan the QR shown on the phone, or paste the copied pairing info, then select **Connect phone**.
 4. Wait for the screen to show **PHONE CONNECTED**.
 
 Keep the Terminal process running while you use the preview. The pairing code is held in memory and is not saved by the Mac preview.

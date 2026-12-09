@@ -105,9 +105,13 @@ class PhoneRelayServer(
     fun localIpv4Addresses(): List<String> {
         val addresses = LinkedHashSet<String>()
         val interfaces = NetworkInterface.getNetworkInterfaces() ?: return emptyList()
+        val networks = mutableListOf<NetworkInterface>()
         while (interfaces.hasMoreElements()) {
             val network = interfaces.nextElement()
-            if (!network.isUp || network.isLoopback) continue
+            if (network.isUp && !network.isLoopback) networks.add(network)
+        }
+        // Prefer Wi-Fi addresses so pairing info points at the interface the IVI can reach.
+        for (network in networks.sortedBy { if (it.name.lowercase(Locale.ROOT).startsWith("wlan")) 0 else 1 }) {
             val candidates = network.inetAddresses
             while (candidates.hasMoreElements()) {
                 val address = candidates.nextElement()

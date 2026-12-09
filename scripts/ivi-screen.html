@@ -52,6 +52,9 @@
     .app-tile:focus, .app-tile.selected { outline: 3px solid #45cfad; outline-offset: 2px; }
     .cockpit-tag { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border: 1px solid #263740; border-radius: 12px; background: #101a20; color: #9aabb3; font-size: 11px; letter-spacing: .12em; }
     .activity-title { margin: 18px 0 0; color: #8fa2ac; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+    #qr-camera { display: none; margin-top: 10px; }
+    #qr-camera.visible { display: grid; gap: 8px; }
+    #qr-video { width: 100%; max-height: 240px; border-radius: 12px; background: #05090c; object-fit: cover; }
     @media (max-width: 800px) { .screen { grid-template-rows: 58px 1fr 56px; } header, footer { padding: 0 18px; } main { grid-template-columns: 1fr; gap: 16px; padding: 18px; align-content: start; } .assistant { min-height: 460px; padding: 22px; } h1 { font-size: 34px; } .subtitle { margin-bottom: 14px; } .prompt { margin: 14px 0; font-size: 20px; } .card { padding: 16px; } .feed { max-height: 180px; } }
   </style>
 </head>
@@ -81,7 +84,9 @@
         <h2>Pair phone remote</h2>
         <div class="connect">
           <input id="pairing-info" type="text" placeholder="Paste pairing info copied from the phone" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <button id="scan-qr-button" type="button">Scan QR with Mac camera</button>
           <button id="connect-button" class="primary">Connect phone</button>
+          <div id="qr-camera"><video id="qr-video" playsinline muted></video><button id="stop-qr-button" type="button">Stop scanning</button></div>
           <div class="hint">On the phone: Remote control → Start phone relay → Copy pairing info. Paste the copied line here. Keep both devices on the same private Wi‑Fi and leave the phone app open.</div>
           <div id="error" class="error"></div>
         </div>
@@ -253,8 +258,8 @@
       } catch (_) { setStatus(false, "Mac preview service is unavailable."); }
       window.setTimeout(pollStatus, 1200);
     };
-    $("connect-button").addEventListener("click", async () => {
-      const pasted = $("pairing-info").value.trim();
+    async function connectPhone(pairingValue = $("pairing-info").value.trim()) {
+      const pasted = pairingValue.trim();
       const address = pasted.match(/https?:\/\/[^\s|]+/i)?.[0] || "";
       const token = address ? pasted.replace(address, "").replace(/[|,;]/g, " ").trim() : "";
       const base_url = address.replace(/\/$/, "");
@@ -278,6 +283,54 @@
         $("error").textContent = error.message;
         setStatus(false, error.message);
       } finally { $("connect-button").disabled = false; }
+    }
+    $("connect-button").addEventListener("click", () => connectPhone());
+    let qrStream = null;
+    let qrScanning = false;
+    const stopQrScan = () => {
+      qrScanning = false;
+      if (qrStream) qrStream.getTracks().forEach((track) => track.stop());
+      qrStream = null;
+      $("qr-video").srcObject = null;
+      $("qr-camera").classList.remove("visible");
+    };
+    $("stop-qr-button").addEventListener("click", stopQrScan);
+    $("scan-qr-button").addEventListener("click", async () => {
+      if (!("BarcodeDetector" in window) || !navigator.mediaDevices?.getUserMedia) {
+        $("error").textContent = "QR scanning is unavailable in this browser. Paste the copied pairing info instead, or open this page in Chrome.";
+        return;
+      }
+      try {
+        const detector = new BarcodeDetector({ formats: ["qr_code"] });
+        qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+        $("qr-video").srcObject = qrStream;
+        $("qr-camera").classList.add("visible");
+        await $("qr-video").play();
+        qrScanning = true;
+        $("error").textContent = "Point the Mac camera at the pairing QR on your phone.";
+        const scanFrame = async () => {
+          if (!qrScanning) return;
+          try {
+            if ($("qr-video").readyState >= 2) {
+              const codes = await detector.detect($("qr-video"));
+              if (codes.length && codes[0].rawValue) {
+                const value = codes[0].rawValue;
+                $("pairing-info").value = value;
+                stopQrScan();
+                await connectPhone(value);
+                return;
+              }
+            }
+          } catch (_) { /* Keep scanning through transient camera frames. */ }
+          if (qrScanning) window.setTimeout(scanFrame, 160);
+        };
+        scanFrame();
+      } catch (error) {
+        stopQrScan();
+        $("error").textContent = error.name === "NotAllowedError"
+          ? "Camera access was blocked. Allow camera access for this page, or paste the pairing info."
+          : `Could not start QR scanning: ${error.message || "camera unavailable"}`;
+      }
     });
     $("ask-button").addEventListener("click", () => {
       const prompt = "Where would you like to go today? Send a destination from your phone remote.";
