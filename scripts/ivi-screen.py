@@ -8,6 +8,7 @@ import json
 import re
 import threading
 import time
+import webbrowser
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -29,6 +30,7 @@ STATE = {
     "events": deque(maxlen=200),
     "error": "",
     "connected": False,
+    "preview_visible": False,
 }
 
 
@@ -57,21 +59,28 @@ def poll_phone() -> None:
         try:
             payload = phone_request(f"/api/events?after_id={after_id}")
             new_events = payload.get("events", [])
+            return_to_preview = False
             with LOCK:
                 for event in new_events:
                     event_id = int(event.get("id", 0))
                     if event_id <= STATE["last_phone_id"]:
                         continue
                     STATE["last_phone_id"] = event_id
+                    kind = str(event.get("kind", "event"))
+                    content = str(event.get("content", ""))
+                    if kind == "control" and content in {"home", "back", "apps"} and not STATE["preview_visible"]:
+                        return_to_preview = True
                     STATE["events"].append({
                         "id": event_id,
-                        "kind": str(event.get("kind", "event")),
-                        "content": str(event.get("content", "")),
+                        "kind": kind,
+                        "content": content,
                         "file_name": str(event.get("file_name", "")),
                         "created_at": str(event.get("created_at", "")),
                     })
                 STATE["connected"] = True
                 STATE["error"] = ""
+            if return_to_preview:
+                webbrowser.open_new_tab(f"http://{HOST}:{PORT}/?resume=1")
         except Exception as error:  # The IVI screen remains open across Wi-Fi drops.
             with LOCK:
                 STATE["connected"] = False
@@ -129,7 +138,38 @@ class Handler(BaseHTTPRequestHandler):
         self.send_error(404)
 
     def do_POST(self) -> None:
-        if urlparse(self.path).path != "/api/connect":
+        route = urlparse(self.path).path
+        if route == "/api/visibility":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 1 <= length <= 256:
+                    raise ValueError("invalid request size")
+                payload = json.loads(self.rfile.read(length).decode("utf-8"))
+                with LOCK:
+                    STATE["preview_visible"] = bool(payload.get("visible", False))
+                self.send_json(200, {"ok": True})
+            except (ValueError, json.JSONDecodeError) as error:
+                self.send_json(400, {"error": str(error)})
+            return
+        if route == "/api/launch":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 1 <= length <= 1024:
+                    raise ValueError("invalid request size")
+                payload = json.loads(self.rfile.read(length).decode("utf-8"))
+                app = str(payload.get("app", ""))
+                urls = {
+                    "maps": "https://www.google.com/maps",
+                    "spotify": "https://open.spotify.com",
+                }
+                if app not in urls:
+                    raise ValueError("unsupported app")
+                opened = webbrowser.open_new_tab(urls[app])
+                self.send_json(200, {"opened": bool(opened)})
+            except (ValueError, json.JSONDecodeError) as error:
+                self.send_json(400, {"error": str(error)})
+            return
+        if route != "/api/connect":
             self.send_error(404)
             return
         try:

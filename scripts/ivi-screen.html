@@ -190,22 +190,36 @@
       $("spoken-prompt").textContent = prompt;
       say(prompt);
     };
-    const launchApp = (name, fromPhone = false) => {
+    const launchApp = async (name, fromPhone = false) => {
       if (name === "maps") {
         if (pendingDestination && fromPhone) {
           $("headline").textContent = "Confirm your route on the IVI";
           $("spoken-prompt").textContent = `Review the route to ${pendingDestination}, then select Confirm & open Maps on this display.`;
         } else if (pendingDestination) $("confirm-button").click();
-        else if (fromPhone) window.location.assign("https://www.google.com/maps");
+        else if (fromPhone) await openAppOnMac("maps");
         else window.open("https://www.google.com/maps", "_blank", "noopener");
       } else if (name === "spotify") {
-        if (fromPhone) window.location.assign("https://open.spotify.com");
+        if (fromPhone) await openAppOnMac("spotify");
         else window.open("https://open.spotify.com", "_blank", "noopener");
+      }
+    };
+    const openAppOnMac = async (app) => {
+      try {
+        const response = await fetch("/api/launch", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ app }),
+        });
+        if (!response.ok) throw new Error("The Mac could not open that app.");
+        $("spoken-prompt").textContent = `${app === "maps" ? "Google Maps" : "Spotify"} opened in a new browser tab. Use HOME on the phone to return here.`;
+      } catch (error) {
+        $("spoken-prompt").textContent = `${error.message} The IVI preview is still open.`;
       }
     };
     const processControl = (action) => {
       const drawer = $("app-drawer");
       if (action === "home") {
+        pendingDestination = "";
+        $("confirm-button").disabled = true;
         drawer.classList.add("visible");
         $("screen-mode").textContent = "HOME";
         $("headline").textContent = "Welcome to your drive";
@@ -258,6 +272,21 @@
       } catch (_) { setStatus(false, "Mac preview service is unavailable."); }
       window.setTimeout(pollStatus, 1200);
     };
+    const reportPreviewVisibility = () => {
+      fetch("/api/visibility", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ visible: document.visibilityState === "visible" }),
+        keepalive: true,
+      }).catch(() => {});
+    };
+    document.addEventListener("visibilitychange", reportPreviewVisibility);
+    window.addEventListener("pagehide", () => {
+      fetch("/api/visibility", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ visible: false }), keepalive: true,
+      }).catch(() => {});
+    });
+    reportPreviewVisibility();
     async function connectPhone(pairingValue = $("pairing-info").value.trim()) {
       const pasted = pairingValue.trim();
       const address = pasted.match(/https?:\/\/[^\s|]+/i)?.[0] || "";
@@ -352,7 +381,17 @@
     });
     document.querySelectorAll(".app-tile").forEach((tile, index) => tile.addEventListener("click", () => { selectedApp = index; launchApp(tile.dataset.app); }));
     const tick = () => { $("clock").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); };
-    renderChips(); tick(); window.setInterval(tick, 10000); poll(); pollStatus();
+    const start = async () => {
+      if (new URLSearchParams(window.location.search).has("resume")) {
+        try {
+          const response = await fetch("/api/status", { cache: "no-store" });
+          const data = await response.json();
+          cursor = Number(data.last_phone_id) || 0;
+        } catch (_) { /* Polling will report preview availability below. */ }
+      }
+      renderChips(); tick(); window.setInterval(tick, 10000); poll(); pollStatus();
+    };
+    start();
   </script>
 </body>
 </html>
