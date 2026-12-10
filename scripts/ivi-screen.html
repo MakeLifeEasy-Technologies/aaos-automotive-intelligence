@@ -30,9 +30,10 @@
     .app-panel { display:none; min-width:0; min-height:580px; flex-direction:column; overflow:hidden; padding:16px; }
     main.app-mode .app-panel { display:flex; }
     .app-panel-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:3px 4px 12px; }
+    .app-panel-head > div:first-child { flex:1; }
+    #open-app-link { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 14px; border:1px solid #4f96c9; border-radius:12px; color:#fff; background:linear-gradient(135deg,#71b6e5,#4b91c7); font-size:13px; font-weight:700; text-decoration:none; white-space:nowrap; }
     .app-panel-title { color:#274b68; font-size:17px; font-weight:750; }
     .app-panel-note { color:#8298a9; font-size:11px; margin-top:3px; }
-    #app-frame { width:100%; flex:1; min-height:480px; border:1px solid #dce9f3; border-radius:17px; background:#fff; }
     h1 { margin:24px 0 12px; max-width:850px; font-size:clamp(42px,5vw,76px); font-weight:620; line-height:1.02; letter-spacing:-.055em; color:#193a56; }
     .subtitle { max-width:680px; margin:0 0 24px; color:var(--muted); font-size:clamp(15px,1.4vw,18px); line-height:1.65; }
     .prompt { min-height:68px; border-left:3px solid #7eb5df; border-radius:0 16px 16px 0; padding:15px 20px; margin:22px 0; color:#365a76; background:linear-gradient(90deg,#e9f5ffb8,transparent); font-size:clamp(19px,2vw,27px); line-height:1.4; }
@@ -72,7 +73,7 @@
     .camera-content video { display:block; width:100%; max-height:65vh; border-radius:17px; background:#dceaf4; object-fit:cover; }
     .camera-actions { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:14px; }
     #camera-message { color:var(--muted); font-size:13px; }
-    @media (max-width:800px) { .screen { grid-template-rows:64px 1fr auto; } header,footer { padding:0 16px; } main,main.app-mode { grid-template-columns:1fr; gap:16px; padding:16px; align-content:start; } main.app-mode .assistant { min-height:320px; } .assistant { min-height:450px; padding:24px; } h1 { font-size:38px; } .subtitle { margin-bottom:10px; } .prompt { margin:14px 0; font-size:20px; } .card { padding:20px; } .feed { max-height:180px; } .app-panel { min-height:65vh; } #app-frame { min-height:55vh; } footer { padding-top:12px; padding-bottom:12px; gap:12px; align-items:flex-start; flex-direction:column; } }
+    @media (max-width:800px) { .screen { grid-template-rows:64px 1fr auto; } header,footer { padding:0 16px; } main,main.app-mode { grid-template-columns:1fr; gap:16px; padding:16px; align-content:start; } main.app-mode .assistant { min-height:320px; } .assistant { min-height:450px; padding:24px; } h1 { font-size:38px; } .subtitle { margin-bottom:10px; } .prompt { margin:14px 0; font-size:20px; } .card { padding:20px; } .feed { max-height:180px; } .app-panel { min-height:65vh; } footer { padding-top:12px; padding-bottom:12px; gap:12px; align-items:flex-start; flex-direction:column; } }
     @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; } }
   </style>
 </head>
@@ -98,9 +99,9 @@
         </div>
         <div class="chips" id="route-chips"></div>
       </section>
-      <section id="app-panel" class="app-panel card" aria-label="Embedded IVI app">
-        <div class="app-panel-head"><div><div id="app-panel-title" class="app-panel-title">App</div><div id="app-panel-note" class="app-panel-note">Embedded in the IVI preview</div></div><button id="app-close" type="button">Back to IVI</button></div>
-        <iframe id="app-frame" title="IVI app" allow="autoplay; encrypted-media; fullscreen; picture-in-picture; accelerometer; gyroscope; clipboard-write" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      <section id="app-panel" class="app-panel card" aria-label="External app status">
+        <div class="app-panel-head"><div><div id="app-panel-title" class="app-panel-title">App</div><div id="app-panel-note" class="app-panel-note">The app opens in its own browser tab.</div></div><a id="open-app-link" class="primary" href="#">Open app tab</a><button id="app-close" type="button">Back to IVI</button></div>
+        <div id="app-tab-message" class="prompt">The IVI page stays open here. Use the phone’s Back or Home control to close the app tab.</div>
       </section>
       <section class="card">
         <h2>Pair phone remote</h2>
@@ -135,6 +136,9 @@
     const avoid = new Set();
     let selectedApp = 0;
     let connected = false;
+    let externalAppTab = null;
+    let currentExternalApp = null;
+    let currentExternalDestination = null;
     const say = (text) => {
       if (!("speechSynthesis" in window)) return;
       window.speechSynthesis.cancel();
@@ -219,24 +223,74 @@
       $("spoken-prompt").textContent = prompt;
       say(prompt);
     };
-    const showEmbeddedApp = (name, url) => {
+    const setAppPanel = (name, url, opened) => {
       const main = document.querySelector("main");
       main.classList.add("app-mode");
       $("app-panel-title").textContent = name === "maps" ? "Google Maps" : "Spotify";
-      $("app-panel-note").textContent = name === "maps" ? "Map preview · embedded alongside the IVI" : "Spotify playlist embed · sign-in and playback depend on Spotify";
-      $("app-frame").src = url;
+      $("app-panel-note").textContent = opened
+        ? "Opened in a separate tab. Sign in there if the provider asks."
+        : "The browser blocked the app tab. Use Open app tab below.";
+      $("open-app-link").href = url;
+      currentExternalDestination = url;
+      $("open-app-link").textContent = `Open ${name === "maps" ? "Google Maps" : "Spotify"}`;
+      $("app-tab-message").textContent = opened
+        ? "This IVI page stays open. Phone Back or Home closes the Maps or Spotify tab and returns control here."
+        : "Click Open app tab once. The browser needs a page click before it allows the phone remote to open an app tab.";
       $("screen-mode").textContent = name === "maps" ? "MAPS" : "SPOTIFY";
       $("headline").textContent = name === "maps" ? "Google Maps" : "Spotify";
-      $("spoken-prompt").textContent = `${name === "maps" ? "Google Maps" : "Spotify"} is open beside the IVI screen. Use Back to IVI or press HOME on the phone to return.`;
+      $("spoken-prompt").textContent = opened
+        ? `${name === "maps" ? "Google Maps" : "Spotify"} opened in a separate tab. Use Back or HOME on the phone to close it and return here.`
+        : `Click Open ${name === "maps" ? "Google Maps" : "Spotify"} to allow the browser to open its tab.`;
       $("app-panel").scrollIntoView({ behavior: "smooth", block: "nearest" });
     };
+    const reserveAppTab = () => {
+      if (externalAppTab && !externalAppTab.closed) return externalAppTab;
+      externalAppTab = window.open("about:blank", "iviRemoteApp");
+      if (externalAppTab) {
+        externalAppTab.document.title = "IVI app tab ready";
+        externalAppTab.document.body.textContent = "App tab ready. Choose Google Maps or Spotify from the phone remote.";
+        externalAppTab.opener = null;
+      }
+      return externalAppTab;
+    };
+    const providerUrl = (name, destinationUrl) => name === "maps"
+      ? `https://accounts.google.com/ServiceLogin?continue=${encodeURIComponent(destinationUrl)}`
+      : `https://accounts.spotify.com/en/login?continue=${encodeURIComponent("https://open.spotify.com/")}`;
+    const openExternalApp = (name, destinationUrl, allowPopup = false) => {
+      const url = providerUrl(name, destinationUrl);
+      currentExternalApp = name;
+      let opened = false;
+      if (externalAppTab && !externalAppTab.closed) {
+        try { externalAppTab.location.replace(url); opened = true; }
+        catch (_) { externalAppTab = null; }
+      }
+      if (!opened && allowPopup) {
+        externalAppTab = reserveAppTab();
+        if (externalAppTab) externalAppTab.location.replace(url);
+        opened = Boolean(externalAppTab);
+        if (externalAppTab) currentExternalApp = name;
+      }
+      if (opened) currentExternalApp = name;
+      setAppPanel(name, destinationUrl, opened);
+    };
+    const closeExternalApp = () => {
+      const wasOpen = Boolean(currentExternalApp && externalAppTab && !externalAppTab.closed);
+      if (wasOpen) {
+        externalAppTab.close();
+        externalAppTab = null;
+      } else if (externalAppTab?.closed) externalAppTab = null;
+      currentExternalApp = null;
+      currentExternalDestination = null;
+      return wasOpen;
+    };
     const closeEmbeddedApp = () => {
+      const appWasOpen = closeExternalApp();
       document.querySelector("main").classList.remove("app-mode");
-      $("app-frame").src = "about:blank";
       $("screen-mode").textContent = "HOME";
       $("headline").textContent = "Welcome to your drive";
       $("spoken-prompt").textContent = "Choose Google Maps or Spotify, or send a place from the phone remote.";
       $("app-drawer").classList.add("visible");
+      if (appWasOpen) $("error").textContent = "App tab closed. To launch another app from the phone remote, tap Connect phone again to re-enable its tab.";
     };
     const launchApp = (name, fromPhone = false) => {
       if (name === "maps") {
@@ -244,11 +298,16 @@
           $("headline").textContent = "Confirm your route on the IVI";
           $("spoken-prompt").textContent = `Review the route to ${pendingDestination}, then select Confirm & open Maps on this display.`;
         } else if (pendingDestination) $("confirm-button").click();
-        else showEmbeddedApp("maps", "https://maps.google.com/maps?output=embed&q=India");
+        else openExternalApp("maps", "https://www.google.com/maps/@?api=1&map_action=map", !fromPhone);
       } else if (name === "spotify") {
-        showEmbeddedApp("spotify", "https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M?utm_source=generator&theme=0");
+        openExternalApp("spotify", "https://open.spotify.com/", !fromPhone);
       }
     };
+    $("open-app-link").addEventListener("click", (event) => {
+      event.preventDefault();
+      const app = currentExternalApp || "maps";
+      openExternalApp(app, currentExternalDestination || "https://www.google.com/maps/@?api=1&map_action=map", true);
+    });
     $("app-close").addEventListener("click", closeEmbeddedApp);
     let cameraStream = null;
     const cameraDialog = $("camera-dialog");
@@ -379,23 +438,34 @@
       const address = pasted.match(/https?:\/\/[^\s|]+/i)?.[0] || "";
       const token = address ? pasted.replace(address, "").replace(/[|,;]/g, " ").trim() : "";
       const base_url = address.replace(/\/$/, "");
+      const hadAppTab = externalAppTab && !externalAppTab.closed;
+      let appTabCreatedForConnect = null;
       $("connect-button").disabled = true;
       $("error").textContent = "Connecting…";
       try {
         if (!base_url || !token) throw new Error("On the phone, tap Remote control → Start phone relay → Copy pairing info, then paste it here.");
+        const appTab = appTabCreatedForConnect = reserveAppTab();
         const response = await fetch("/api/connect", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ base_url, token }),
         });
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Could not connect");
+        if (!response.ok) {
+          throw new Error(data.error || "Could not connect");
+        }
         cursor = 0;
-        $("error").textContent = "Connected. Send a destination from the phone.";
+        $("error").textContent = appTab
+          ? "Connected. App tab is ready for Maps and Spotify controls."
+          : "Connected. Your browser blocked the app tab. Select Maps or Spotify here once to allow it.";
         setStatus(true, "");
         $("headline").textContent = "Ready when you are";
         $("spoken-prompt").textContent = "Phone remote connected. Choose an app or send a destination.";
         say("Phone remote connected. Ready when you are.");
       } catch (error) {
+        if (!hadAppTab && appTabCreatedForConnect && !appTabCreatedForConnect.closed) {
+          appTabCreatedForConnect.close();
+          externalAppTab = null;
+        }
         $("error").textContent = error.message;
         setStatus(false, error.message);
       } finally { $("connect-button").disabled = false; }
@@ -455,12 +525,12 @@
     });
     $("confirm-button").addEventListener("click", () => {
       if (!pendingDestination) return;
-      const url = new URL("https://maps.google.com/maps");
-      url.searchParams.set("output", "embed");
-      url.searchParams.set("q", pendingDestination);
-      showEmbeddedApp("maps", url.toString());
+      const url = new URL("https://www.google.com/maps/dir/");
+      url.searchParams.set("api", "1");
+      url.searchParams.set("destination", pendingDestination);
+      openExternalApp("maps", url.toString(), true);
       $("headline").textContent = "Opening directions";
-      $("spoken-prompt").textContent = `Showing the map for ${pendingDestination} in the IVI panel.`;
+      $("spoken-prompt").textContent = `Opened Google Maps in a new tab for ${pendingDestination}.`;
       say(`Showing the map for ${pendingDestination}.`);
       $("confirm-button").disabled = true;
     });
