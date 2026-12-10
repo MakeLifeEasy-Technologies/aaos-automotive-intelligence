@@ -22,4 +22,4 @@ fi
 
 export AAOS_LAB_GGUF_PATH="$MODEL_PATH"
 printf 'Model: %s\n' "$AAOS_LAB_GGUF_PATH" >&2
-exec "$LLAMA_CLI" -m "$AAOS_LAB_GGUF_PATH" --single-turn --no-display-prompt --simple-io --log-disable -p "$*" -c 2048 -n 256 -ngl "$GPU_LAYERS"
+exec "$LLAMA_CLI" -m "$AAOS_LAB_GGUF_PATH" --single-turn --no-display-prompt --simple-io -p "$*" -c 2048 -n 128 -ngl "$GPU_LAYERS"
