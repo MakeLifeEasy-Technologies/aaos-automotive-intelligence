@@ -196,7 +196,14 @@ class MainActivity : Activity() {
         root.addView(pairing)
 
         val request = panel("02  SEND A REQUEST", "Type a place name or a route change. The IVI will show what it heard.")
-        commandField = editText("Try Chennai or avoid tolls", "")
+        commandField = editText("Type a question or instruction…", "").apply {
+            setSingleLine(false)
+            minLines = 3
+            maxLines = 6
+            gravity = Gravity.TOP or Gravity.START
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NONE
+        }
         request.addView(commandField)
         request.addView(button("Send to IVI  →") { sendTextCommand() })
         request.addView(compactButton("Speak a request", "🎙") { requestSpeechPermissionAndStart() })
@@ -392,6 +399,7 @@ class MainActivity : Activity() {
             context = this,
             selectedTree = { selectedDriveUri },
             onStatus = { message -> mainHandler.post { appendStatus(message) } },
+            onAgentReply = { reply -> mainHandler.post { appendStatus("IVI assistant: $reply") } },
         )
         phoneRelayServer = server
         stopRelayButton?.isEnabled = true

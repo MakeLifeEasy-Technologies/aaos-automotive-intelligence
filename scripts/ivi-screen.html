@@ -133,6 +133,7 @@
     const $ = (id) => document.getElementById(id);
     let cursor = 0;
     let pendingDestination = "";
+    const pendingRequestNodes = new Map();
     const avoid = new Set();
     let selectedApp = 0;
     let connected = false;
@@ -165,6 +166,7 @@
       node.append(small, detail);
       $("event-feed").prepend(node);
       while ($("event-feed").children.length > 12) $("event-feed").lastElementChild.remove();
+      return node;
     };
     const processText = (text) => {
       const normalized = text.trim().toLowerCase();
@@ -222,6 +224,41 @@
       const prompt = "I can help with a destination or route options like avoiding tolls. Please try again.";
       $("spoken-prompt").textContent = prompt;
       say(prompt);
+    };
+    const showDestinationConfirmation = (destination) => {
+      pendingDestination = destination;
+      $("app-drawer").classList.remove("visible");
+      $("screen-mode").textContent = "NAVIGATION";
+      $("headline").textContent = "Please confirm your destination";
+      $("spoken-prompt").innerHTML = `I heard <span class="destination"></span>. Is that right?`;
+      $("spoken-prompt").querySelector(".destination").textContent = destination;
+      $("confirm-button").disabled = false;
+    };
+    const applyAgentResult = (event) => {
+      const reply = event.reply || "I’m not sure what you want me to do.";
+      const action = event.action || { type: "none" };
+      const requestNode = pendingRequestNodes.get(Number(event.request_id));
+      if (requestNode) {
+        requestNode.querySelector("span").textContent = `${event.content || ""} · Answered`;
+        pendingRequestNodes.delete(Number(event.request_id));
+      }
+      pendingDestination = "";
+      $("confirm-button").disabled = true;
+      $("screen-mode").textContent = "ASSISTANT";
+      $("headline").textContent = "Assistant response";
+      addEvent("IVI assistant", reply);
+      $("spoken-prompt").textContent = reply;
+      say(reply);
+      if (action.type === "navigate" && typeof action.destination === "string" && action.destination.length <= 200) {
+        showDestinationConfirmation(action.destination);
+      } else if (action.type === "open_app" && ["maps", "spotify"].includes(action.app)) {
+        launchApp(action.app, true);
+      } else if (action.type === "route_option" && ["tolls", "highways", "ferries"].includes(action.option) && typeof action.avoid === "boolean") {
+        action.avoid ? avoid.add(action.option) : avoid.delete(action.option);
+        renderChips();
+        $("screen-mode").textContent = "ROUTE OPTIONS";
+        $("headline").textContent = "Route preference updated";
+      }
     };
     const setAppPanel = (name, url, opened) => {
       const main = document.querySelector("main");
@@ -395,9 +432,14 @@
         const payload = await response.json();
         for (const event of payload.events || []) {
           cursor = Math.max(cursor, Number(event.id) || cursor);
-          if (event.kind === "text") {
+          if (event.kind === "driver_request") {
+            pendingRequestNodes.set(Number(event.request_id), addEvent("Driver request", `${event.content || ""} · Thinking…`));
+            $("screen-mode").textContent = "ASSISTANT";
+            $("headline").textContent = "Thinking about your request";
+          } else if (event.kind === "agent_result") {
+            applyAgentResult(event);
+          } else if (event.kind === "text") {
             addEvent("Driver request", event.content || "");
-            processText(event.content || "");
           } else if (event.kind === "control") {
             processControl(event.content || "");
           } else if (event.kind === "voice") {
@@ -537,13 +579,11 @@
     document.querySelectorAll(".app-tile").forEach((tile, index) => tile.addEventListener("click", () => { selectedApp = index; launchApp(tile.dataset.app); }));
     const tick = () => { $("clock").textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true }); };
     const start = async () => {
-      if (new URLSearchParams(window.location.search).has("resume")) {
-        try {
-          const response = await fetch("/api/status", { cache: "no-store" });
-          const data = await response.json();
-          cursor = Number(data.last_phone_id) || 0;
-        } catch (_) { /* Polling will report preview availability below. */ }
-      }
+      try {
+        const response = await fetch("/api/status", { cache: "no-store" });
+        const data = await response.json();
+        if (data.configured) cursor = Number(data.last_event_id) || 0;
+      } catch (_) { /* Polling will report preview availability below. */ }
       renderChips(); tick(); window.setInterval(tick, 10000); poll(); pollStatus();
     };
     start();

@@ -29,6 +29,7 @@ class PhoneRelayServer(
     context: Context,
     private val selectedTree: () -> Uri?,
     private val onStatus: (String) -> Unit,
+    private val onAgentReply: (String) -> Unit,
     private val port: Int = 8765,
 ) {
     private val appContext = context.applicationContext
@@ -153,6 +154,7 @@ class PhoneRelayServer(
 
         when {
             method == "POST" && rawPath == "/api/commands" -> handleCommand(input, output, contentLength)
+            method == "POST" && rawPath == "/api/agent/replies" -> handleAgentReply(input, output, contentLength)
             method == "POST" && rawPath == "/api/voice" -> handleVoice(input, output, contentLength, headers["content-type"].orEmpty())
             method == "GET" && rawPath.startsWith("/api/events") -> handleEvents(output, target)
             method == "GET" && rawPath == "/api/files" -> handleFileList(output)
@@ -160,6 +162,26 @@ class PhoneRelayServer(
             method == "GET" && rawPath.startsWith("/api/voice/") -> handleVoiceDownload(output, rawPath.removePrefix("/api/voice/"))
             else -> respondJson(output, 404, JSONObject().put("error", "not found"))
         }
+    }
+
+    private fun handleAgentReply(input: InputStream, output: java.io.OutputStream, length: Long) {
+        if (length !in 1..MAX_JSON_BYTES.toLong()) {
+            respondJson(output, 413, JSONObject().put("error", "invalid reply size"))
+            return
+        }
+        val bytes = readExact(input, length.toInt()) ?: run {
+            respondJson(output, 400, JSONObject().put("error", "incomplete body")); return
+        }
+        val payload = try { JSONObject(String(bytes, StandardCharsets.UTF_8)) }
+        catch (_: Exception) { respondJson(output, 400, JSONObject().put("error", "body must be JSON")); return }
+        val requestId = payload.optLong("request_id", 0L)
+        val reply = payload.optString("reply").trim()
+        if (requestId < 1 || reply.isBlank() || reply.length > 400) {
+            respondJson(output, 400, JSONObject().put("error", "invalid request id or reply")); return
+        }
+        database.insert("assistant", reply, "")
+        onAgentReply(reply)
+        respondJson(output, 201, JSONObject().put("accepted", true).put("request_id", requestId))
     }
 
     private fun handleCommand(input: InputStream, output: java.io.OutputStream, length: Long) {

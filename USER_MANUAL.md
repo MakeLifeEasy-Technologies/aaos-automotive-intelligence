@@ -41,7 +41,8 @@ The latest app uses a 12-character code with unambiguous letters and digits. Old
 1. In Terminal, go to the project folder and start the screen:
 
    ```sh
-   cd "/Users/aravindhraam/Desktop/Projects MakeLifeEasy/aaos"
+   cd "/Users/raam./Public/Drop Box/projects/aaos-automotive-intelligence"
+   source scripts/load-local-model-env.sh
    python3 scripts/ivi-screen.py
    ```
 
@@ -55,19 +56,19 @@ The preview clock uses 12-hour time. Select **Camera** in the top bar and allow 
 
 ## 5. Send a destination or route change
 
-From the phone’s **Remote control** screen, tap **Start phone relay**, then tap **Copy pairing info** and paste that line into the IVI. Keep the phone app open and awake while using this development relay; locking the phone may pause it. Enter a place such as `Chennai` and tap **Send destination or route change**. The phone should report the request was queued; the Mac IVI preview’s **Live phone activity** panel should show it as it arrives.
+From the phone’s **Remote control** screen, tap **Start phone relay**, then tap **Copy pairing info** and paste that line into the IVI. Keep the phone app open and awake while using this development relay; locking the phone may pause it. Type a question, destination, or instruction into the multiline field and tap **Send to IVI**, or use **Speak a request** to transcribe speech. The request is sent through the phone relay to the Mac’s local llama.cpp model. Its response appears in the IVI preview and phone activity feed.
 
 You can also use **Speak a request** to recognize and send words. In the phone’s **IVI controls** pad, use the directional buttons and **Select** to navigate the IVI app screen. **Home**, **Apps**, **Google Maps**, **Spotify**, and **Back** send matching controls to the connected IVI. On the Mac preview, Maps and Spotify display in a split screen beside the IVI, and Home or Back returns to the IVI screen. Spotify is shown through an embeddable playlist; sign-in and playback depend on Spotify. On Android IVI, Maps and Spotify open only when installed and allowed by the vehicle.
 
-The destination flow still repeats the request on the IVI and waits for confirmation before opening directions. From the phone remote:
+The local model can answer a question, select Maps or Spotify, change supported route options, or suggest a destination. The destination flow waits for confirmation on the IVI before opening directions. From the phone remote:
 
-- For text, enter `Chennai` or `navigate to Chennai` and tap **Send destination or route change**.
+- For text, enter `What can you do?`, `Open Spotify`, or `Navigate to Chennai` and tap **Send to IVI**.
 - For speech, tap **Speak a request**, say `navigate to Chennai`, and wait for the recognized text to be sent.
 - Route options include `avoid tolls`, `allow tolls`, `avoid highways`, `allow highways`, `avoid ferries`, and `allow ferries`.
 
 The Mac screen speaks the prompt and asks you to confirm a destination. Select **Confirm & open Maps** to show the destination map in the IVI split screen. Route choices are shown on the preview screen.
 
-Voice input uses Android’s installed speech service; offline operation depends on the service and language data on the phone. **Speak request** sends recognized text. The separate **Start voice recording → Stop and send recording** flow archives an M4A clip; the Mac preview does not transcribe uploaded recordings.
+Voice input uses Android’s installed speech service; offline operation depends on the service and language data on the phone. **Speak a request** sends recognized text through the same local agent as typed prompts. The separate **Record audio → Stop & save** flow archives an M4A clip; it does not transcribe uploaded recordings. The model path is controlled by `AAOS_LAB_GGUF_PATH`; `scripts/load-local-model-env.sh` selects the default GGUF under `~/Downloads`.
 
 ## 6. Stop and safely remove the EVM
 

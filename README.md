@@ -36,16 +36,17 @@ The app builds successfully as a debug APK using the included Gradle 8.7 wrapper
 The Android 35 AAOS image is on the EVM, but the emulator has not booted it successfully. For a Mac-screen phone-to-IVI demo, use the browser preview, which connects to the same phone relay:
 
 1. Keep the phone app in **Remote control** mode and tap **Start phone relay**, then **Copy pairing info**.
-2. On the Mac, open Terminal at the project root and run:
+2. On the Mac, open Terminal at the project root, load the local model path, and run:
 
    ```sh
+   source scripts/load-local-model-env.sh
    python3 scripts/ivi-screen.py
    ```
 
 3. Open `http://127.0.0.1:8766` in Safari or Chrome. Paste the copied pairing info and tap **Connect phone**. Keep both devices on the same private Wi-Fi network.
-4. From the phone, use **Speak request** and say `navigate to Chennai`, or type that request and tap **Send request**. The Mac screen speaks the prompt and asks for confirmation. **Confirm & open Maps** opens Google Maps in a browser tab.
+4. From the phone, type a question or instruction in the multiline request field, or use **Speak a request** to transcribe speech. The Mac preview runs the request through the local GGUF model with llama.cpp. The model can reply, open Maps or Spotify, change a supported route option, or suggest a destination; the IVI asks for confirmation before opening directions. The reply also appears in the phone activity feed.
 
-This browser screen is a development preview, not an AAOS emulator. Speech input comes from the phone; browser text-to-speech speaks the IVI prompt. The Android app remains the AAOS target. The pairing token stays in Mac process memory and is not saved by the preview.
+This browser screen is a development preview, not an AAOS emulator. Speech input comes from the phone; browser text-to-speech speaks the IVI reply. The local model runs only on the Mac and its GGUF path comes from `AAOS_LAB_GGUF_PATH`. The pairing token stays in Mac process memory and is not saved by the preview.
 
 See [USER_MANUAL.md](USER_MANUAL.md) for phone installation, EVM folder selection, the full Mac/phone connection steps, and troubleshooting.
 
