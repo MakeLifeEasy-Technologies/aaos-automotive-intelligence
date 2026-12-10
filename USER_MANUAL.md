@@ -1,6 +1,6 @@
 # AAOS Remote Lab — User Manual
 
-This guide covers installing AAOS Remote 0.3.0 from the AAOS_LAB USB drive and pairing it with the Mac IVI preview. The Mac page is a development preview, not an in-car production interface. It can display phone requests, show remote controls, and open Google Maps or Spotify web pages.
+This guide covers installing AAOS Remote from the AAOS_LAB USB drive and pairing it with the Mac IVI preview. The Mac page is a development preview, not an in-car production interface. Maps and Spotify appear inside the same page; the map uses browser location and OpenStreetMap-based routing, while Spotify content loads through supported embeds.
 
 ## 1. Install the refreshed phone app
 
@@ -58,7 +58,7 @@ The preview clock uses 12-hour time. Select **Camera** in the top bar and allow 
 
 From the phone’s **Remote control** screen, tap **Start phone relay**, then tap **Copy pairing info** and paste that line into the IVI. Keep the phone app open and awake while using this development relay; locking the phone may pause it. Type a question, destination, or instruction into the multiline field and tap **Send to IVI**, or use **Speak a request** to transcribe speech. The request is sent through the phone relay to the Mac’s local llama.cpp model. Its response appears in the IVI preview and phone activity feed.
 
-You can also use **Speak a request** to recognize and send words. In the phone’s **IVI controls** pad, use the directional buttons and **Select** to navigate the IVI app screen. **Home**, **Apps**, **Google Maps**, **Spotify**, and **Back** send matching controls to the connected IVI. On the Mac preview, Maps and Spotify display in a split screen beside the IVI, and Home or Back returns to the IVI screen. Spotify is shown through an embeddable playlist; sign-in and playback depend on Spotify. On Android IVI, Maps and Spotify open only when installed and allowed by the vehicle.
+You can also use **Speak a request** to recognize and send words. In the phone’s **IVI controls** pad, use the directional buttons and **Select** to navigate the IVI app screen. **Home**, **Apps**, **Google Maps**, **Spotify**, and **Back** send matching controls to the connected IVI. In the Mac preview, Maps or Spotify fills the app panel in the same page, and Home or Back returns to the IVI screen. The map and route require location permission and internet access. To use Spotify in-page, paste a track, album, playlist, artist, show, or episode link into the Spotify panel and select **Load player**. Spotify’s full website is blocked inside an iframe. On Android IVI, Maps and Spotify behavior depends on installed apps and vehicle permissions.
 
 The local model can answer a question, select Maps or Spotify, change supported route options, or suggest a destination. The destination flow waits for confirmation on the IVI before opening directions. From the phone remote:
 
@@ -66,7 +66,7 @@ The local model can answer a question, select Maps or Spotify, change supported 
 - For speech, tap **Speak a request**, say `navigate to Chennai`, and wait for the recognized text to be sent.
 - Route options include `avoid tolls`, `allow tolls`, `avoid highways`, `allow highways`, `avoid ferries`, and `allow ferries`.
 
-The Mac screen speaks the prompt and asks you to confirm a destination. Select **Confirm & open Maps** to show the destination map in the IVI split screen. Route choices are shown on the preview screen.
+The Mac screen speaks the prompt and asks you to confirm a destination. Select **Confirm & show route** to calculate and display the destination route in the in-page map. Route choices are shown on the preview screen. The public OpenStreetMap geocoding and routing services are suitable for this development preview only; production use at large scale needs dedicated service capacity and operational guarantees.
 
 Voice input uses Android’s installed speech service; offline operation depends on the service and language data on the phone. **Speak a request** sends recognized text through the same local agent as typed prompts. The separate **Record audio → Stop & save** flow archives an M4A clip; it does not transcribe uploaded recordings. The model path is controlled by `AAOS_LAB_GGUF_PATH`; `scripts/load-local-model-env.sh` selects the default GGUF under `~/Downloads`.
 

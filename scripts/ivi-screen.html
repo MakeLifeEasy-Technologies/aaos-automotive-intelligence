@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>AAOS IVI Preview</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <style>
     :root { color-scheme: light; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; --ink:#18334b; --muted:#6b8295; --blue:#468bc2; --line:#dce9f3; }
     * { box-sizing: border-box; }
@@ -31,7 +32,23 @@
     main.app-mode .app-panel { display:flex; }
     .app-panel-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:3px 4px 12px; }
     .app-panel-head > div:first-child { flex:1; }
-    #open-app-link { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 14px; border:1px solid #4f96c9; border-radius:12px; color:#fff; background:linear-gradient(135deg,#71b6e5,#4b91c7); font-size:13px; font-weight:700; text-decoration:none; white-space:nowrap; }
+    .app-panel-tools { display:flex; gap:8px; align-items:center; }
+    .app-view { display:none; flex:1; min-height:0; }
+    .app-view.active { display:flex; flex-direction:column; }
+    .map-toolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 4px 10px; }
+    #map-status, #route-summary { color:var(--muted); font-size:13px; }
+    #map { height:clamp(280px,48vh,620px); min-height:280px; width:100%; overflow:hidden; border-radius:18px; background:#e8f1f7; z-index:1; }
+    .map-route-form { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; margin-top:10px; }
+    .map-route-form button { min-height:46px; }
+    #route-summary { min-height:20px; padding:8px 3px 0; }
+    #spotify-view { gap:12px; }
+    .spotify-toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
+    #spotify-embed { width:100%; min-height:352px; flex:1; border:0; border-radius:16px; background:#121212; }
+    #spotify-embed[hidden] { display:none; }
+    .spotify-empty { flex:1; min-height:260px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:30px; border:1px dashed #c8dbe9; border-radius:18px; color:#45637a; text-align:center; background:linear-gradient(145deg,#f8fcff,#eef6fb); }
+    .spotify-empty[hidden] { display:none; }
+    .spotify-empty strong { color:#274b68; font-size:20px; }
+    .spotify-empty span { max-width:420px; font-size:14px; line-height:1.55; }
     .app-panel-title { color:#274b68; font-size:17px; font-weight:750; }
     .app-panel-note { color:#8298a9; font-size:11px; margin-top:3px; }
     h1 { margin:24px 0 12px; max-width:850px; font-size:clamp(42px,5vw,76px); font-weight:620; line-height:1.02; letter-spacing:-.055em; color:#193a56; }
@@ -87,21 +104,33 @@
       <section class="assistant">
         <div class="cockpit-tag"><span>IN-CAR DISPLAY · PREVIEW</span><span>● <span id="screen-mode">NAVIGATION</span></span></div>
         <h1 id="headline">Welcome to your drive</h1>
-        <p class="subtitle">Choose Google Maps or Spotify, or send a place from the phone remote. Navigation requests are repeated here for confirmation.</p>
+        <p class="subtitle">Choose Maps or Spotify, or send a place from the phone remote. Navigation requests are repeated here for confirmation.</p>
         <div class="prompt" id="spoken-prompt">Connect the phone remote to sync requests and controls.</div>
         <div class="actions">
           <button id="ask-button">Ask where to go</button>
-          <button id="confirm-button" class="primary" disabled>Confirm &amp; open Maps</button>
+          <button id="confirm-button" class="primary" disabled>Confirm &amp; show route</button>
         </div>
         <div id="app-drawer" class="app-drawer visible" aria-label="IVI apps">
-          <button class="app-tile" data-app="maps"><span>📍</span>Google Maps</button>
+          <button class="app-tile" data-app="maps"><span>📍</span>Maps</button>
           <button class="app-tile" data-app="spotify"><span>♫</span>Spotify</button>
         </div>
         <div class="chips" id="route-chips"></div>
       </section>
-      <section id="app-panel" class="app-panel card" aria-label="External app status">
-        <div class="app-panel-head"><div><div id="app-panel-title" class="app-panel-title">App</div><div id="app-panel-note" class="app-panel-note">The app opens in its own browser tab.</div></div><a id="open-app-link" class="primary" href="#">Open app tab</a><button id="app-close" type="button">Back to IVI</button></div>
-        <div id="app-tab-message" class="prompt">The IVI page stays open here. Use the phone’s Back or Home control to close the app tab.</div>
+      <section id="app-panel" class="app-panel card" aria-label="In-page apps">
+        <div class="app-panel-head"><div><div id="app-panel-title" class="app-panel-title">App</div><div id="app-panel-note" class="app-panel-note">This app stays inside the IVI preview.</div></div><div class="app-panel-tools"><button id="app-maps-tab" type="button">Maps</button><button id="app-spotify-tab" type="button">Spotify</button><button id="app-close" type="button">Back to IVI</button></div></div>
+        <div id="maps-view" class="app-view" aria-label="Map">
+          <div class="map-toolbar"><span id="map-status">Requesting current location…</span><button id="recenter-map" type="button">My location</button></div>
+          <div id="map" role="application" aria-label="Map showing current location and route"></div>
+          <div class="map-route-form"><input id="map-destination" type="text" placeholder="Where do you want to go?" autocomplete="off"><button id="map-route-button" class="primary" type="button">Show route</button></div>
+          <div id="route-summary" aria-live="polite"></div>
+        </div>
+        <div id="spotify-view" class="app-view" aria-label="Spotify player">
+          <div class="hint">Spotify’s full website blocks in-page display. Load a supported Spotify item here to keep the IVI screen in control.</div>
+          <div class="spotify-toolbar"><input id="spotify-content-link" type="url" placeholder="Paste a Spotify track, album, or playlist link" autocomplete="off"><button id="spotify-load-button" class="primary" type="button">Load player</button></div>
+          <div id="spotify-status" class="hint" aria-live="polite">Waiting for a Spotify content link.</div>
+          <div id="spotify-empty" class="spotify-empty"><strong>Spotify is ready</strong><span>Paste a Spotify song, album, playlist, artist, show, or episode link above, then choose Load player.</span></div>
+          <iframe id="spotify-embed" title="Spotify embedded player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" hidden></iframe>
+        </div>
       </section>
       <section class="card">
         <h2>Pair phone remote</h2>
@@ -118,7 +147,7 @@
       </section>
     </main>
     <footer>
-      <span>Phone remote controls the preview. Confirm navigation before opening Maps. Camera captures save on this Mac.</span>
+      <span>Phone remote controls this page. Confirm routes before they appear on the in-page map. Camera captures save on this Mac.</span>
           <span class="disclaimer">Mac preview only · not a production vehicle interface</span>
     </footer>
   </div>
@@ -129,6 +158,8 @@
       <div class="camera-actions"><span id="camera-message">Allow camera access to take a photo.</span><span><button id="camera-close" type="button">Close</button> <button id="camera-capture" class="primary" type="button" disabled>Take photo</button></span></div>
     </div>
   </dialog>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     let cursor = 0;
@@ -137,9 +168,16 @@
     const avoid = new Set();
     let selectedApp = 0;
     let connected = false;
-    let externalAppTab = null;
-    let currentExternalApp = null;
-    let currentExternalDestination = null;
+    let mapInstance = null;
+    let currentPosition = null;
+    let currentMarker = null;
+    let accuracyCircle = null;
+    let destinationMarker = null;
+    let routeLine = null;
+    let pendingMapDestination = "";
+    let locationWatchId = null;
+    let activeApp = null;
+    let routeInProgress = false;
     const say = (text) => {
       if (!("speechSynthesis" in window)) return;
       window.speechSynthesis.cancel();
@@ -260,95 +298,188 @@
         $("headline").textContent = "Route preference updated";
       }
     };
-    const setAppPanel = (name, url, opened) => {
+    const ensureMap = () => {
+      if (mapInstance) return true;
+      if (!window.L) {
+        $("map-status").textContent = "Map library could not load. Check the network and refresh this page.";
+        return false;
+      }
+      mapInstance = L.map("map", { zoomControl: true }).setView([20.5937, 78.9629], 5);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      }).addTo(mapInstance);
+      if (currentPosition) drawCurrentLocation(currentPosition);
+      return true;
+    };
+    const drawCurrentLocation = (position) => {
+      currentPosition = position;
+      const point = [position.latitude, position.longitude];
+      if (!mapInstance) return;
+      if (!currentMarker) {
+        currentMarker = L.circleMarker(point, { radius: 9, color: "#fff", weight: 3, fillColor: "#368be0", fillOpacity: 1 }).addTo(mapInstance).bindPopup("Your current location");
+        accuracyCircle = L.circle(point, { radius: position.accuracy || 30, color: "#368be0", weight: 1, fillOpacity: 0.08 }).addTo(mapInstance);
+      } else {
+        currentMarker.setLatLng(point);
+        accuracyCircle.setLatLng(point).setRadius(position.accuracy || 30);
+      }
+      $("map-status").textContent = "Current location ready";
+      if (pendingMapDestination && !routeInProgress) {
+        const destination = pendingMapDestination;
+        pendingMapDestination = "";
+        routeToDestination(destination);
+      }
+    };
+    const requestCurrentLocation = () => {
+      if (!navigator.geolocation) {
+        $("map-status").textContent = "Location is not supported by this browser.";
+        return;
+      }
+      $("map-status").textContent = "Finding your current location…";
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          drawCurrentLocation({ latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: position.coords.accuracy });
+          if (mapInstance && !routeLine) mapInstance.setView([position.coords.latitude, position.coords.longitude], 15);
+        },
+        (error) => {
+          $("map-status").textContent = error.code === error.PERMISSION_DENIED
+            ? "Allow location access to show your position and routes."
+            : "Could not get your location. Check location services and try again.";
+        },
+        { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 },
+      );
+      if (locationWatchId === null && navigator.geolocation.watchPosition) {
+        locationWatchId = navigator.geolocation.watchPosition(
+          (position) => drawCurrentLocation({ latitude: position.coords.latitude, longitude: position.coords.longitude, accuracy: position.coords.accuracy }),
+          () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 },
+        );
+      }
+    };
+    const routeToDestination = async (destination) => {
+      if (!destination || routeInProgress) return;
+      if (!ensureMap()) return;
+      if (!currentPosition) {
+        pendingMapDestination = destination;
+        requestCurrentLocation();
+        $("map-status").textContent = "Waiting for location permission before routing…";
+        return;
+      }
+      routeInProgress = true;
+      $("route-summary").textContent = `Finding ${destination}…`;
+      try {
+        const search = new URL("https://nominatim.openstreetmap.org/search");
+        search.searchParams.set("format", "jsonv2");
+        search.searchParams.set("limit", "1");
+        search.searchParams.set("q", destination);
+        const placeResponse = await fetch(search, { headers: { Accept: "application/json" } });
+        if (!placeResponse.ok) throw new Error("Place search is unavailable right now.");
+        const places = await placeResponse.json();
+        if (!places.length) throw new Error(`Could not find ${destination}. Try a nearby town or landmark.`);
+        const place = places[0];
+        const destinationPoint = [Number(place.lat), Number(place.lon)];
+        const origin = `${currentPosition.longitude},${currentPosition.latitude}`;
+        const target = `${destinationPoint[1]},${destinationPoint[0]}`;
+        const routeResponse = await fetch(`https://router.project-osrm.org/route/v1/driving/${origin};${target}?overview=full&geometries=geojson`);
+        if (!routeResponse.ok) throw new Error("Route service is unavailable right now.");
+        const routeData = await routeResponse.json();
+        const route = routeData.routes?.[0];
+        if (!route) throw new Error("No driving route was found for that destination.");
+        if (destinationMarker) destinationMarker.remove();
+        if (routeLine) routeLine.remove();
+        destinationMarker = L.marker(destinationPoint).addTo(mapInstance).bindPopup(place.display_name || destination);
+        routeLine = L.geoJSON(route.geometry, { style: { color: "#2679cf", weight: 6, opacity: 0.9 } }).addTo(mapInstance);
+        mapInstance.fitBounds(routeLine.getBounds().pad(0.12));
+        const km = (route.distance / 1000).toFixed(1);
+        const mins = Math.max(1, Math.round(route.duration / 60));
+        $("route-summary").textContent = `${destination}: ${km} km · about ${mins} min · OpenStreetMap route`;
+        $("map-status").textContent = "Route ready from your current location";
+      } catch (error) {
+        $("route-summary").textContent = error.message || "Could not calculate that route.";
+      } finally {
+        routeInProgress = false;
+      }
+    };
+    const setAppPanel = (name, destination = "") => {
       const main = document.querySelector("main");
       main.classList.add("app-mode");
-      $("app-panel-title").textContent = name === "maps" ? "Google Maps" : "Spotify";
-      $("app-panel-note").textContent = opened
-        ? "Opened in a separate tab. Sign in there if the provider asks."
-        : "The browser blocked the app tab. Use Open app tab below.";
-      $("open-app-link").href = url;
-      currentExternalDestination = url;
-      $("open-app-link").textContent = `Open ${name === "maps" ? "Google Maps" : "Spotify"}`;
-      $("app-tab-message").textContent = opened
-        ? "This IVI page stays open. Phone Back or HOME clears the app tab and returns control here."
-        : `If ${name === "maps" ? "Google Maps" : "Spotify"} did not open, use the button above to open it.`;
+      activeApp = name;
+      $("maps-view").classList.toggle("active", name === "maps");
+      $("spotify-view").classList.toggle("active", name === "spotify");
+      $("app-panel-title").textContent = name === "maps" ? "Maps" : "Spotify";
+      $("app-panel-note").textContent = "Open in this IVI page";
       $("screen-mode").textContent = name === "maps" ? "MAPS" : "SPOTIFY";
-      $("headline").textContent = name === "maps" ? "Google Maps" : "Spotify";
-      $("spoken-prompt").textContent = opened
-        ? `${name === "maps" ? "Google Maps" : "Spotify"} opened in a separate tab. Use Back or HOME on the phone to clear it and return here.`
-        : `${name === "maps" ? "Google Maps" : "Spotify"} is ready. Use the button above if its tab did not open.`;
+      $("headline").textContent = name === "maps" ? "Maps" : "Spotify";
+      $("spoken-prompt").textContent = name === "maps" ? "Your map and route are shown here." : "Spotify is playing inside this IVI page.";
+      if (name === "maps") {
+        ensureMap();
+        window.setTimeout(() => mapInstance?.invalidateSize(), 120);
+        if (destination) {
+          $("map-destination").value = destination;
+          routeToDestination(destination);
+        } else if (!currentPosition) requestCurrentLocation();
+      }
       $("app-panel").scrollIntoView({ behavior: "smooth", block: "nearest" });
     };
-    const reserveAppTab = () => {
-      if (externalAppTab && !externalAppTab.closed) return externalAppTab;
-      externalAppTab = window.open("about:blank", "iviRemoteApp");
-      if (externalAppTab) {
-        externalAppTab.document.title = "IVI app tab ready";
-        externalAppTab.document.body.textContent = "App tab ready. Choose Google Maps or Spotify from the phone remote.";
-        externalAppTab.opener = null;
-      }
-      return externalAppTab;
-    };
-    const providerUrl = (name, destinationUrl) => name === "maps"
-      ? `https://accounts.google.com/ServiceLogin?continue=${encodeURIComponent(destinationUrl)}`
-      : `https://accounts.spotify.com/en/login?continue=${encodeURIComponent("https://open.spotify.com/")}`;
-    const openExternalApp = (name, destinationUrl, allowPopup = false) => {
-      const url = providerUrl(name, destinationUrl);
-      currentExternalApp = name;
-      let opened = false;
-      if (externalAppTab && !externalAppTab.closed) {
-        try { externalAppTab.location.replace(url); opened = true; }
-        catch (_) { externalAppTab = null; }
-      }
-      if (!opened && allowPopup) {
-        externalAppTab = reserveAppTab();
-        if (externalAppTab) externalAppTab.location.replace(url);
-        opened = Boolean(externalAppTab);
-        if (externalAppTab) currentExternalApp = name;
-      }
-      if (opened) currentExternalApp = name;
-      setAppPanel(name, destinationUrl, opened);
-    };
-    const closeExternalApp = () => {
-      const wasOpen = Boolean(currentExternalApp && externalAppTab && !externalAppTab.closed);
-      if (wasOpen) {
-        try {
-          externalAppTab.location.replace("about:blank");
-        } catch (_) {
-          externalAppTab = null;
-        }
-      } else if (externalAppTab?.closed) externalAppTab = null;
-      currentExternalApp = null;
-      currentExternalDestination = null;
-      return wasOpen;
-    };
     const closeEmbeddedApp = () => {
-      const appWasOpen = closeExternalApp();
       document.querySelector("main").classList.remove("app-mode");
+      $("maps-view").classList.remove("active");
+      $("spotify-view").classList.remove("active");
+      activeApp = null;
       $("screen-mode").textContent = "HOME";
       $("headline").textContent = "Welcome to your drive";
-      $("spoken-prompt").textContent = "Choose Google Maps or Spotify, or send a place from the phone remote.";
+      $("spoken-prompt").textContent = "Choose Maps or Spotify, or send a place from the phone remote.";
       $("app-drawer").classList.add("visible");
-      if (appWasOpen) $("error").textContent = "App tab cleared. It’s ready for your next Maps or Spotify request.";
     };
     const launchApp = (name, fromPhone = false) => {
       if (name === "maps") {
         if (pendingDestination && fromPhone) {
           $("headline").textContent = "Confirm your route on the IVI";
-          $("spoken-prompt").textContent = `Review the route to ${pendingDestination}, then select Confirm & open Maps on this display.`;
-        } else if (pendingDestination) $("confirm-button").click();
-        else openExternalApp("maps", "https://www.google.com/maps/@?api=1&map_action=map", !fromPhone);
+          $("spoken-prompt").textContent = `Review the route to ${pendingDestination}, then confirm to show it on this display.`;
+        } else if (pendingDestination) setAppPanel("maps", pendingDestination);
+        else setAppPanel("maps");
       } else if (name === "spotify") {
-        openExternalApp("spotify", "https://open.spotify.com/", !fromPhone);
+        setAppPanel("spotify");
       }
     };
-    $("open-app-link").addEventListener("click", (event) => {
-      event.preventDefault();
-      const app = currentExternalApp || "maps";
-      openExternalApp(app, currentExternalDestination || "https://www.google.com/maps/@?api=1&map_action=map", true);
-    });
     $("app-close").addEventListener("click", closeEmbeddedApp);
+    $("app-maps-tab").addEventListener("click", () => setAppPanel("maps"));
+    $("app-spotify-tab").addEventListener("click", () => setAppPanel("spotify"));
+    $("recenter-map").addEventListener("click", () => {
+      if (currentPosition && ensureMap()) mapInstance.setView([currentPosition.latitude, currentPosition.longitude], 16);
+      else requestCurrentLocation();
+    });
+    const submitMapRoute = () => routeToDestination($("map-destination").value.trim());
+    $("map-route-button").addEventListener("click", submitMapRoute);
+    $("map-destination").addEventListener("keydown", (event) => { if (event.key === "Enter") submitMapRoute(); });
+    const loadSpotifyEmbed = () => {
+      const raw = $("spotify-content-link").value.trim();
+      if (!raw) return;
+      let type = "";
+      let id = "";
+      try {
+        const url = new URL(raw);
+        if (url.hostname !== "open.spotify.com") throw new Error("Paste a link from open.spotify.com.");
+        const parts = url.pathname.split("/").filter(Boolean);
+        const embedIndex = parts.indexOf("embed");
+        const index = embedIndex >= 0 ? embedIndex + 1 : 0;
+        type = parts[index];
+        id = parts[index + 1];
+      } catch (error) {
+        $("spotify-status").textContent = error.message || "That Spotify link is not valid.";
+        return;
+      }
+      if (!["track", "album", "playlist", "artist", "show", "episode"].includes(type) || !/^[A-Za-z0-9]+$/.test(id || "")) {
+        $("spotify-status").textContent = "Use a Spotify song, album, playlist, artist, show, or episode link.";
+        return;
+      }
+      $("spotify-status").textContent = "Loading Spotify player in this page…";
+      $("spotify-empty").hidden = true;
+      $("spotify-embed").hidden = false;
+      $("spotify-embed").src = `https://open.spotify.com/embed/${type}/${id}`;
+    };
+    $("spotify-load-button").addEventListener("click", loadSpotifyEmbed);
+    $("spotify-content-link").addEventListener("keydown", (event) => { if (event.key === "Enter") loadSpotifyEmbed(); });
+    $("spotify-embed").addEventListener("load", () => { $("spotify-status").textContent = "Spotify player loaded. Playback and sign-in are handled by Spotify."; });
     let cameraStream = null;
     const cameraDialog = $("camera-dialog");
     const stopCamera = () => {
@@ -483,13 +614,10 @@
       const address = pasted.match(/https?:\/\/[^\s|]+/i)?.[0] || "";
       const token = address ? pasted.replace(address, "").replace(/[|,;]/g, " ").trim() : "";
       const base_url = address.replace(/\/$/, "");
-      const hadAppTab = externalAppTab && !externalAppTab.closed;
-      let appTabCreatedForConnect = null;
       $("connect-button").disabled = true;
       $("error").textContent = "Connecting…";
       try {
         if (!base_url || !token) throw new Error("On the phone, tap Remote control → Start phone relay → Copy pairing info, then paste it here.");
-        const appTab = appTabCreatedForConnect = reserveAppTab();
         const response = await fetch("/api/connect", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ base_url, token }),
@@ -499,18 +627,12 @@
           throw new Error(data.error || "Could not connect");
         }
         cursor = 0;
-        $("error").textContent = appTab
-          ? "Connected. Maps and Spotify are ready to open in the prepared tab."
-          : "Connected. The browser blocked the app tab; use Open app tab if needed.";
+        $("error").textContent = "Connected. Maps and Spotify open inside this IVI page.";
         setStatus(true, "");
         $("headline").textContent = "Ready when you are";
         $("spoken-prompt").textContent = "Phone remote connected. Choose an app or send a destination.";
         say("Phone remote connected. Ready when you are.");
       } catch (error) {
-        if (!hadAppTab && appTabCreatedForConnect && !appTabCreatedForConnect.closed) {
-          appTabCreatedForConnect.close();
-          externalAppTab = null;
-        }
         $("error").textContent = error.message;
         setStatus(false, error.message);
       } finally { $("connect-button").disabled = false; }
@@ -518,8 +640,23 @@
     $("connect-button").addEventListener("click", () => connectPhone());
     let qrStream = null;
     let qrScanning = false;
+    let qrStarting = false;
+    let qrDecoderPromise = null;
+    const loadQrDecoder = () => {
+      if (window.jsQR) return Promise.resolve(true);
+      if (!qrDecoderPromise) qrDecoderPromise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";
+        script.onload = () => window.jsQR ? resolve(true) : reject(new Error("QR scanner library did not initialize."));
+        script.onerror = () => reject(new Error("Could not load the QR scanner. Check the Mac’s internet connection, or paste pairing info instead."));
+        document.head.appendChild(script);
+      });
+      return qrDecoderPromise;
+    };
     const stopQrScan = () => {
       qrScanning = false;
+      qrStarting = false;
+      $("scan-qr-button").disabled = false;
       if (qrStream) qrStream.getTracks().forEach((track) => track.stop());
       qrStream = null;
       $("qr-video").srcObject = null;
@@ -527,27 +664,44 @@
     };
     $("stop-qr-button").addEventListener("click", stopQrScan);
     $("scan-qr-button").addEventListener("click", async () => {
-      const appTab = reserveAppTab();
-      if (!("BarcodeDetector" in window) || !navigator.mediaDevices?.getUserMedia) {
-        if (appTab && !currentExternalApp) { appTab.close(); externalAppTab = null; }
-        $("error").textContent = "QR scanning is unavailable in this browser. Paste the copied pairing info instead, or open this page in Chrome.";
+      if (qrStarting || qrScanning) return;
+      const scanButton = $("scan-qr-button");
+      if (!navigator.mediaDevices?.getUserMedia) {
+        $("error").textContent = "Camera scanning requires a supported browser on localhost or HTTPS. Paste the phone pairing info instead.";
         return;
       }
+      qrStarting = true;
+      scanButton.disabled = true;
+      $("error").textContent = "Preparing QR scanner…";
       try {
-        const detector = new BarcodeDetector({ formats: ["qr_code"] });
-        qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+        await loadQrDecoder();
+        const scanCanvas = document.createElement("canvas");
+        const scanContext = scanCanvas.getContext("2d", { willReadFrequently: true });
+        if (!scanContext) throw new Error("This browser cannot process camera frames.");
+        try {
+          qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+        } catch (cameraError) {
+          if (cameraError.name !== "OverconstrainedError" && cameraError.name !== "ConstraintNotSatisfiedError") throw cameraError;
+          qrStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
         $("qr-video").srcObject = qrStream;
         $("qr-camera").classList.add("visible");
         await $("qr-video").play();
+        qrStarting = false;
         qrScanning = true;
         $("error").textContent = "Point the Mac camera at the pairing QR on your phone.";
         const scanFrame = async () => {
           if (!qrScanning) return;
           try {
-            if ($("qr-video").readyState >= 2) {
-              const codes = await detector.detect($("qr-video"));
-              if (codes.length && codes[0].rawValue) {
-                const value = codes[0].rawValue;
+            if ($("qr-video").readyState >= 2 && $("qr-video").videoWidth && $("qr-video").videoHeight) {
+              const video = $("qr-video");
+              scanCanvas.width = video.videoWidth;
+              scanCanvas.height = video.videoHeight;
+              scanContext.drawImage(video, 0, 0, scanCanvas.width, scanCanvas.height);
+              const image = scanContext.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
+              const code = window.jsQR(image.data, image.width, image.height, { inversionAttempts: "dontInvert" });
+              if (code?.data) {
+                const value = code.data;
                 $("pairing-info").value = value;
                 stopQrScan();
                 await connectPhone(value);
@@ -560,9 +714,8 @@
         scanFrame();
       } catch (error) {
         stopQrScan();
-        if (appTab && !currentExternalApp && !externalAppTab?.closed) { appTab.close(); externalAppTab = null; }
         $("error").textContent = error.name === "NotAllowedError"
-          ? "Camera access was blocked. Allow camera access for this page, or paste the pairing info."
+          ? "Camera access was blocked. Allow camera access for this page in browser settings, then try again."
           : `Could not start QR scanning: ${error.message || "camera unavailable"}`;
       }
     });
@@ -573,14 +726,12 @@
     });
     $("confirm-button").addEventListener("click", () => {
       if (!pendingDestination) return;
-      const url = new URL("https://www.google.com/maps/dir/");
-      url.searchParams.set("api", "1");
-      url.searchParams.set("destination", pendingDestination);
-      openExternalApp("maps", url.toString(), true);
-      $("headline").textContent = "Opening directions";
-      $("spoken-prompt").textContent = `Opened Google Maps in a new tab for ${pendingDestination}.`;
-      say(`Showing the map for ${pendingDestination}.`);
+      const destination = pendingDestination;
       $("confirm-button").disabled = true;
+      pendingDestination = "";
+      setAppPanel("maps", destination);
+      $("headline").textContent = `Route to ${destination}`;
+      say(`Showing the route to ${destination} on this page.`);
     });
     document.querySelectorAll(".app-tile").forEach((tile, index) => tile.addEventListener("click", () => { selectedApp = index; launchApp(tile.dataset.app); }));
     const tick = () => { $("clock").textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true }); };
@@ -590,7 +741,7 @@
         const data = await response.json();
         if (data.configured) cursor = Number(data.last_event_id) || 0;
       } catch (_) { /* Polling will report preview availability below. */ }
-      renderChips(); tick(); window.setInterval(tick, 10000); poll(); pollStatus();
+      renderChips(); tick(); window.setInterval(tick, 10000); poll(); pollStatus(); requestCurrentLocation();
     };
     start();
   </script>

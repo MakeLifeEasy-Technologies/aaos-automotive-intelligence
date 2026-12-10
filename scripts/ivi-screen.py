@@ -107,15 +107,15 @@ def decide_request(text: str) -> dict:
             if destination.islower():
                 destination = destination.title()
             return {
-                "reply": f"I can open directions to {destination}. Please confirm on the IVI screen.",
+                "reply": f"I can show the route to {destination} here. Please confirm on the IVI screen.",
                 "action": {"type": "navigate", "destination": destination[:200]},
             }
     base = start_agent()
     system = (
         "You are a cautious in-car assistant. Reply naturally and briefly to the driver's request. "
         "A greeting or casual message is not a navigation request. Ask for a place only when the driver clearly asks for directions but omits the place. "
-        "This prototype can open Google Maps in a browser tab after destination confirmation, open Spotify, and set toll/highway/ferry preferences. "
-        "It has no vehicle navigation system, live traffic, current location, or transport-mode selection. Never claim those are unavailable as if a vehicle feature failed; explain limits only if directly relevant. "
+        "This preview can show an in-page map centered on browser location, show a driving route to a named destination after confirmation, display a Spotify embedded player, and set toll/highway/ferry preferences. "
+        "It does not provide live traffic, vehicle navigation integration, or vehicle-specific route data. Do not claim a real route is active in the car. "
         "Return only JSON with keys reply and action. action is one of: "
         '{"type":"none"}, {"type":"navigate","destination":"..."}, '
         '{"type":"open_app","app":"maps|spotify"}, '
@@ -160,9 +160,9 @@ def decide_request(text: str) -> dict:
     if action["type"] == "none" and re.search(r"(?:navigat|direction|maps?).{0,40}not available|not available.{0,40}(?:navigat|direction|maps?)|what mode of transport|specify the mode of transport|vehicle navigation", reply, re.I):
         reply = "I can help with a clear request like ‘directions to Chennai’. I can also open Maps or Spotify, change route options, or answer a question."
     if action["type"] == "navigate":
-        reply = f"I can open directions to {action['destination']}. Please confirm on the IVI screen."
+        reply = f"I can show the route to {action['destination']} here. Please confirm on the IVI screen."
     elif action["type"] == "open_app":
-        reply = f"I’ll open {'Google Maps' if action['app'] == 'maps' else 'Spotify'} now."
+        reply = f"I’ll show {'the map' if action['app'] == 'maps' else 'Spotify'} here in the IVI page."
     elif action["type"] == "route_option":
         verb = "avoid" if action["avoid"] else "allow"
         reply = f"Okay, I’ll {verb} {action['option']}."
