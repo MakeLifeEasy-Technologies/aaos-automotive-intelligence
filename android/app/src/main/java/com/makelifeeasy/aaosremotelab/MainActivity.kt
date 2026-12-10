@@ -19,6 +19,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.graphics.Color
 import android.graphics.Bitmap
@@ -68,6 +69,20 @@ class MainActivity : Activity() {
     private var commandField: EditText? = null
     private var destinationField: EditText? = null
     private var mapsAdapter: GoogleMapsAdapter? = null
+    private var relayStatusView: TextView? = null
+    private var startRelayButton: Button? = null
+    private var sendRequestButton: Button? = null
+    private var speakRequestButton: Button? = null
+    private var requestControls: View? = null
+    private var controlPanelContent: View? = null
+    private var requestSending = false
+    private val statusMessages = mutableListOf<String>()
+    private val relayStatusTicker = object : Runnable {
+        override fun run() {
+            updateRelayUi()
+            mainHandler.postDelayed(this, 1000)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,6 +103,7 @@ class MainActivity : Activity() {
         textToSpeech?.shutdown()
         textToSpeech = null
         stopRecorder(deleteFile = true)
+        mainHandler.removeCallbacks(relayStatusTicker)
         executor.shutdownNow()
         super.onDestroy()
     }
@@ -175,27 +191,35 @@ class MainActivity : Activity() {
         root.addView(body("AAOS REMOTE  ·  PHONE COMPANION").apply {
             setTextColor(Color.rgb(95, 218, 188)); textSize = 12f; letterSpacing = .14f
         })
-        root.addView(title("Your drive,\nconnected."))
-        root.addView(body("Pair once, then send a destination or control the IVI from this screen."))
+        root.addView(title("Your IVI,\nwithin reach."))
+        root.addView(body("Connect on the same Wi‑Fi, then ask the IVI to do something."))
 
-        val pairing = panel("01  CONNECT YOUR IVI", "Phone and IVI need the same Wi‑Fi or phone hotspot.")
-        pairing.addView(button("Start phone relay") { startPhoneRelay() })
+        val pairing = panel("CONNECT TO YOUR IVI", "Start the preview on your Mac, then keep both devices on the same Wi‑Fi.")
+        relayStatusView = TextView(this).apply {
+            textSize = 13f
+            setTextColor(Color.rgb(190, 211, 219))
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(Color.rgb(14, 24, 37), Color.rgb(43, 61, 78), 12)
+        }
+        pairing.addView(relayStatusView)
+        startRelayButton = button("Start phone relay") { startPhoneRelay() }
+        pairing.addView(startRelayButton)
         pairingInfoView = TextView(this).apply {
-            text = if (pairingInfo.isBlank()) "Pairing details appear here after the relay starts." else pairingInfo
+            text = if (pairingInfo.isBlank()) "Pairing details appear here when the relay starts." else pairingInfo
             textSize = 13f
             setTextColor(Color.rgb(190, 211, 219))
             setPadding(dp(12), dp(12), dp(12), dp(12))
             background = rounded(Color.rgb(14, 24, 37), Color.rgb(43, 61, 78), 12)
         }
         pairing.addView(pairingInfoView)
-        copyPairingButton = compactButton("Copy details") { copyPairingInfo() }.apply { isEnabled = pairingInfo.isNotBlank() }
-        qrPairingButton = compactButton("Show pairing QR") { showPairingQr() }.apply { isEnabled = pairingInfo.isNotBlank() }
+        copyPairingButton = compactButton("Copy pairing info") { copyPairingInfo() }.apply { isEnabled = pairingInfo.isNotBlank() }
+        qrPairingButton = compactButton("Show QR") { showPairingQr() }.apply { isEnabled = pairingInfo.isNotBlank() }
         pairing.addView(buttonRow(copyPairingButton!!, qrPairingButton!!))
         stopRelayButton = compactButton("Stop relay") { stopPhoneRelay() }.apply { isEnabled = phoneRelayServer != null }
         pairing.addView(stopRelayButton)
         root.addView(pairing)
 
-        val request = panel("02  SEND A REQUEST", "Type a place name or a route change. The IVI will show what it heard.")
+        val request = panel("ASK THE IVI", "Type a question or instruction, or speak it. The IVI confirms before opening directions.")
         commandField = editText("Type a question or instruction…", "").apply {
             setSingleLine(false)
             minLines = 3
@@ -205,35 +229,72 @@ class MainActivity : Activity() {
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NONE
         }
         request.addView(commandField)
-        request.addView(button("Send to IVI  →") { sendTextCommand() })
-        request.addView(compactButton("Speak a request", "🎙") { requestSpeechPermissionAndStart() })
+        sendRequestButton = button("Send request  →") { sendTextCommand() }
+        speakRequestButton = compactButton("Speak a request", "🎙") { requestSpeechPermissionAndStart() }
+        request.addView(buttonRow(sendRequestButton!!, speakRequestButton!!))
+        request.addView(body("Try: “Navigate to Chennai”, “Open Spotify”, or “Avoid tolls”.").apply {
+            textSize = 12f
+            setPadding(dp(2), dp(8), dp(2), 0)
+        })
+        requestControls = request
         root.addView(request)
 
-        val controls = panel("03  IVI CONTROLS", "Use the directional pad to move through the IVI screen.")
-        controls.addView(remoteControlPad())
-        controls.addView(actionGrid())
+        val controls = panel("IVI CONTROLS", "Use the remote buttons to navigate the IVI screen or open an app.")
+        val controlsToggle = compactButton("Show controls", "⌄") { }
+        val controlsContent = column().apply {
+            setPadding(0, dp(4), 0, 0)
+            setBackgroundColor(Color.TRANSPARENT)
+            addView(remoteControlPad())
+            addView(actionGrid())
+        }
+        controlsContent.visibility = View.GONE
+        controlsToggle.setOnClickListener {
+            val expanded = controlsContent.visibility != View.VISIBLE
+            controlsContent.visibility = if (expanded) View.VISIBLE else View.GONE
+            controlsToggle.text = if (expanded) "Hide controls  ⌃" else "Show controls  ⌄"
+        }
+        controls.addView(controlsToggle)
+        controls.addView(controlsContent)
+        controlPanelContent = controlsContent
         root.addView(controls)
 
-        val storage = panel("OPTIONAL  ·  EVM STORAGE", "Only needed for audio recordings and event exports.")
-        storage.addView(compactButton("Choose EVM folder", "▣") { selectUsbFolder() })
-        storage.addView(body(selectedDriveDescription()))
+        val storage = panel("OPTIONAL STORAGE", "Choose an EVM folder only if you want to save voice recordings.")
+        val storageToggle = compactButton("Show storage options", "▣") { }
+        val storageContent = column().apply {
+            setPadding(0, dp(4), 0, 0)
+            setBackgroundColor(Color.TRANSPARENT)
+            addView(compactButton("Choose EVM folder", "▣") { selectUsbFolder() })
+            addView(body(selectedDriveDescription()))
+        }
+        storageContent.visibility = View.GONE
         val recordingRow = buttonRow(
             compactButton("Record audio", "●") { requestRecordingPermissionAndStart() },
             compactButton("Stop & save", "■") { finishRecordingAndUpload() },
         )
-        storage.addView(recordingRow)
+        storageContent.addView(recordingRow)
+        storageToggle.setOnClickListener {
+            val expanded = storageContent.visibility != View.VISIBLE
+            storageContent.visibility = if (expanded) View.VISIBLE else View.GONE
+            storageToggle.text = if (expanded) "Hide storage options" else "Show storage options  ▣"
+        }
+        storage.addView(storageToggle)
+        storage.addView(storageContent)
         root.addView(storage)
 
-        val activity = panel("ACTIVITY", "Recent phone and relay messages")
+        val activity = panel("RECENT ACTIVITY", "Replies from your IVI appear here.")
         logView = TextView(this).apply {
-            text = "Relay is off. Start it to connect this phone to the IVI."
+            text = statusMessages.take(8).joinToString("\n").ifBlank { "Start the relay, then connect this phone on the Mac preview." }
             textSize = 13f
             setTextColor(Color.rgb(178, 195, 205))
             setLineSpacing(dp(3).toFloat(), 1f)
+            maxLines = 8
         }
         activity.addView(logView)
         root.addView(activity)
         setScreen(root)
+        mainHandler.removeCallbacks(relayStatusTicker)
+        mainHandler.post(relayStatusTicker)
+        updateRelayUi()
     }
 
     private fun actionGrid(): LinearLayout {
@@ -297,26 +358,37 @@ class MainActivity : Activity() {
             return
         }
         val server = phoneRelayServer
-        if (server == null) {
-            appendStatus("Start the phone relay first, then send this request.")
+        if (server == null || !server.isMacConnected) {
+            appendStatus("Connect the Mac preview before sending a request.")
             return
         }
-        commandField?.setText("")
-        appendStatus("Sending request to IVI: $text")
+        if (requestSending) return
+        requestSending = true
+        updateRelayUi()
+        appendStatus("Sending your request to the IVI…")
         executor.execute {
             try {
                 val id = server.enqueueCommand(text)
-                mainHandler.post { appendStatus("Request #$id queued for IVI.") }
+                mainHandler.post {
+                    commandField?.setText("")
+                    requestSending = false
+                    appendStatus("Request sent. Waiting for the IVI reply…")
+                    updateRelayUi()
+                }
             } catch (error: Exception) {
-                mainHandler.post { appendStatus("Could not queue request: ${error.message ?: "storage error"}") }
+                mainHandler.post {
+                    requestSending = false
+                    appendStatus("Could not send the request: ${error.message ?: "storage error"}")
+                    updateRelayUi()
+                }
             }
         }
     }
 
     private fun sendControlAction(action: String) {
         val server = phoneRelayServer
-        if (server == null) {
-            appendStatus("Start the phone relay first to control the IVI.")
+        if (server == null || !server.isMacConnected) {
+            appendStatus("Connect the Mac preview before sending IVI controls.")
             return
         }
         executor.execute {
@@ -409,14 +481,12 @@ class MainActivity : Activity() {
         copyPairingButton?.isEnabled = pairingInfo.isNotBlank()
         qrPairingButton?.isEnabled = pairingInfo.isNotBlank()
         pairingInfoView?.text = if (pairingInfo.isBlank()) "No local address found. Connect to a hotspot or Wi-Fi and start the relay again." else pairingInfo
-        appendStatus("Pairing code: ${server.pairingToken}.")
         if (addresses.isEmpty()) {
             appendStatus("No local IPv4 address found. Connect the phone to the same private Wi-Fi as the IVI.")
         } else {
-            appendStatus("IVI relay address options: ${addresses.joinToString { "http://$it:8765" }}")
-            appendStatus("Show pairing QR to scan with the Mac camera, or copy the details into the IVI page.")
+            appendStatus("Relay started. Copy the pairing info into the Mac preview, or scan its QR.")
         }
-        appendStatus("Keep this app open. IVI requests still require confirmation in this prototype.")
+        updateRelayUi()
     }
 
     private fun copyPairingInfo() {
@@ -474,6 +544,7 @@ class MainActivity : Activity() {
         pairingInfoView?.text = "Relay stopped. Start it again to create pairing info."
         stopRelayButton?.isEnabled = false
         appendStatus("Phone relay stopped.")
+        updateRelayUi()
     }
 
     private fun listRemoteFiles() {
@@ -505,6 +576,10 @@ class MainActivity : Activity() {
     }
 
     private fun requestSpeechPermissionAndStart() {
+        if (phoneRelayServer?.isMacConnected != true) {
+            appendStatus("Connect the Mac preview before speaking a request.")
+            return
+        }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             speechRequested = true
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_SPEECH_PERMISSION)
@@ -876,9 +951,39 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun updateRelayUi() {
+        val server = phoneRelayServer
+        val relayRunning = server?.isRelayRunning == true
+        val connected = server?.isMacConnected == true
+        relayStatusView?.apply {
+            text = when {
+                !relayRunning -> "●  Relay stopped · Start to pair this phone"
+                connected -> "●  Mac preview connected · Ready"
+                else -> "●  Relay running · Waiting for Mac preview"
+            }
+            setTextColor(if (connected) Color.rgb(121, 226, 185) else Color.rgb(190, 211, 219))
+        }
+        startRelayButton?.text = if (relayRunning) "Restart phone relay" else "Start phone relay"
+        stopRelayButton?.isEnabled = relayRunning
+        copyPairingButton?.isEnabled = relayRunning && pairingInfo.isNotBlank()
+        qrPairingButton?.isEnabled = relayRunning && pairingInfo.isNotBlank()
+        setEnabledRecursively(requestControls, connected && !requestSending)
+        setEnabledRecursively(controlPanelContent, connected)
+    }
+
+    private fun setEnabledRecursively(view: View?, enabled: Boolean) {
+        if (view == null) return
+        view.isEnabled = enabled
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) setEnabledRecursively(view.getChildAt(index), enabled)
+        }
+    }
+
     private fun appendStatus(message: String) {
-        val current = logView?.text?.toString().orEmpty()
-        logView?.text = (if (current == "Not connected") "" else "$current\n") + message
+        statusMessages.remove(message)
+        statusMessages.add(0, message)
+        while (statusMessages.size > 8) statusMessages.removeAt(statusMessages.lastIndex)
+        logView?.text = statusMessages.joinToString("\n")
     }
 
     private fun column(): LinearLayout = LinearLayout(this).apply {

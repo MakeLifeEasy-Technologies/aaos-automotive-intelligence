@@ -94,7 +94,11 @@ def decide_request(text: str) -> dict:
     if normalized in {"connected", "phone connected", "we are connected", "are we connected"}:
         return {"reply": "Yes, the phone remote is connected. What would you like me to do?", "action": {"type": "none"}}
     direct_route = re.fullmatch(
-        r"\s*(?:please\s+)?(?:navigate\s+to|directions?\s+(?:to|for)|take\s+me\s+to|go\s+to|drive\s+to|route\s+to|how\s+do\s+i\s+get\s+to|how\s+to\s+reach)\s+(.+?)\s*[.!?]*\s*",
+        r"\s*(?:(?:can|could|would)\s+you\s+(?:please\s+)?|please\s+)?"
+        r"(?:navigate(?:\s+me)?\s+to|directions?\s+(?:to|for)|take\s+me\s+to|"
+        r"give\s+me\s+directions?\s+to|show\s+me\s+directions?\s+to|"
+        r"go\s+to|drive\s+to|route\s+to|how\s+do\s+i\s+get\s+to|how\s+to\s+reach)\s+"
+        r"(.+?)\s*[.!?]*\s*",
         text, re.I,
     )
     if direct_route:
@@ -135,7 +139,11 @@ def decide_request(text: str) -> dict:
     kind = action.get("type")
     if kind == "navigate":
         destination = str(action.get("destination", "")).strip()[:200]
-        explicit_route = re.search(r"\b(?:directions?\s+(?:to|for)|navigate\s+to|take\s+me\s+to|go\s+to|drive\s+to|route\s+to|how\s+do\s+i\s+get\s+to|how\s+to\s+reach)\s+", text, re.I)
+        explicit_route = re.search(
+            r"\b(?:(?:can|could|would)\s+you\s+)?(?:navigate(?:\s+me)?\s+to|"
+            r"directions?\s+(?:to|for)|take\s+me\s+to|give\s+me\s+directions?\s+to|"
+            r"show\s+me\s+directions?\s+to|go\s+to|drive\s+to|route\s+to|"
+            r"how\s+do\s+i\s+get\s+to|how\s+to\s+reach)\s+", text, re.I)
         place_only = bool(re.fullmatch(r"[A-Z][A-Za-z.'-]*(?:\s+[A-Z][A-Za-z.'-]*){0,4}", text.strip()))
         if destination and (explicit_route or place_only):
             action = {"type": "navigate", "destination": destination}
@@ -195,7 +203,7 @@ def handle_driver_request(event: dict) -> None:
     AGENT_EXECUTOR.submit(work)
 
 
-def phone_request(path: str, timeout: float = 4.0) -> dict:
+def phone_request(path: str, timeout: float = 10.0) -> dict:
     with LOCK:
         base_url = STATE["base_url"]
         token = STATE["token"]
@@ -251,7 +259,10 @@ def poll_phone() -> None:
         except Exception as error:  # The IVI screen remains open across Wi-Fi drops.
             with LOCK:
                 STATE["connected"] = False
-                STATE["error"] = str(error)[:240]
+                if isinstance(error, (TimeoutError, socket.timeout)):
+                    STATE["error"] = "Phone relay timed out. Keep the phone app open and both devices on the same Wi‑Fi."
+                else:
+                    STATE["error"] = str(error)[:240]
 
 
 class Handler(BaseHTTPRequestHandler):

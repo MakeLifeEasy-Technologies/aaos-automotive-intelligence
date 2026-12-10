@@ -39,8 +39,11 @@ class PhoneRelayServer(
     private val clients: ExecutorService = Executors.newCachedThreadPool()
     @Volatile private var running = false
     @Volatile private var socket: ServerSocket? = null
+    @Volatile private var lastIviPollAt = 0L
 
     val pairingToken: String get() = token
+    val isRelayRunning: Boolean get() = running
+    val isMacConnected: Boolean get() = isRelayRunning && System.currentTimeMillis() - lastIviPollAt < IVI_POLL_TIMEOUT_MS
 
     fun enqueueCommand(text: String): Long {
         val id = database.insert("text", text, "")
@@ -99,6 +102,7 @@ class PhoneRelayServer(
 
     fun stop() {
         running = false
+        lastIviPollAt = 0L
         try { socket?.close() } catch (_: Exception) { }
         clients.shutdownNow()
     }
@@ -246,6 +250,7 @@ class PhoneRelayServer(
     }
 
     private fun handleEvents(output: java.io.OutputStream, target: String) {
+        lastIviPollAt = System.currentTimeMillis()
         val afterId = target.substringAfter("after_id=", "0").substringBefore('&').toLongOrNull()
         if (afterId == null || afterId < 0) {
             respondJson(output, 400, JSONObject().put("error", "after_id must be a non-negative integer"))
@@ -563,5 +568,6 @@ class PhoneRelayServer(
         private const val MAX_AUDIO_BYTES = 15 * 1024 * 1024
         private const val PAIRING_CODE_LENGTH = 12
         private const val PAIRING_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+        private const val IVI_POLL_TIMEOUT_MS = 8_000L
     }
 }

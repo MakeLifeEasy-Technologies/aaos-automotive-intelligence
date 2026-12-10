@@ -271,13 +271,13 @@
       currentExternalDestination = url;
       $("open-app-link").textContent = `Open ${name === "maps" ? "Google Maps" : "Spotify"}`;
       $("app-tab-message").textContent = opened
-        ? "This IVI page stays open. Phone Back or Home closes the Maps or Spotify tab and returns control here."
-        : "Click Open app tab once. The browser needs a page click before it allows the phone remote to open an app tab.";
+        ? "This IVI page stays open. Phone Back or HOME clears the app tab and returns control here."
+        : `If ${name === "maps" ? "Google Maps" : "Spotify"} did not open, use the button above to open it.`;
       $("screen-mode").textContent = name === "maps" ? "MAPS" : "SPOTIFY";
       $("headline").textContent = name === "maps" ? "Google Maps" : "Spotify";
       $("spoken-prompt").textContent = opened
-        ? `${name === "maps" ? "Google Maps" : "Spotify"} opened in a separate tab. Use Back or HOME on the phone to close it and return here.`
-        : `Click Open ${name === "maps" ? "Google Maps" : "Spotify"} to allow the browser to open its tab.`;
+        ? `${name === "maps" ? "Google Maps" : "Spotify"} opened in a separate tab. Use Back or HOME on the phone to clear it and return here.`
+        : `${name === "maps" ? "Google Maps" : "Spotify"} is ready. Use the button above if its tab did not open.`;
       $("app-panel").scrollIntoView({ behavior: "smooth", block: "nearest" });
     };
     const reserveAppTab = () => {
@@ -313,8 +313,11 @@
     const closeExternalApp = () => {
       const wasOpen = Boolean(currentExternalApp && externalAppTab && !externalAppTab.closed);
       if (wasOpen) {
-        externalAppTab.close();
-        externalAppTab = null;
+        try {
+          externalAppTab.location.replace("about:blank");
+        } catch (_) {
+          externalAppTab = null;
+        }
       } else if (externalAppTab?.closed) externalAppTab = null;
       currentExternalApp = null;
       currentExternalDestination = null;
@@ -327,7 +330,7 @@
       $("headline").textContent = "Welcome to your drive";
       $("spoken-prompt").textContent = "Choose Google Maps or Spotify, or send a place from the phone remote.";
       $("app-drawer").classList.add("visible");
-      if (appWasOpen) $("error").textContent = "App tab closed. To launch another app from the phone remote, tap Connect phone again to re-enable its tab.";
+      if (appWasOpen) $("error").textContent = "App tab cleared. It’s ready for your next Maps or Spotify request.";
     };
     const launchApp = (name, fromPhone = false) => {
       if (name === "maps") {
@@ -497,8 +500,8 @@
         }
         cursor = 0;
         $("error").textContent = appTab
-          ? "Connected. App tab is ready for Maps and Spotify controls."
-          : "Connected. Your browser blocked the app tab. Select Maps or Spotify here once to allow it.";
+          ? "Connected. Maps and Spotify are ready to open in the prepared tab."
+          : "Connected. The browser blocked the app tab; use Open app tab if needed.";
         setStatus(true, "");
         $("headline").textContent = "Ready when you are";
         $("spoken-prompt").textContent = "Phone remote connected. Choose an app or send a destination.";
@@ -524,7 +527,9 @@
     };
     $("stop-qr-button").addEventListener("click", stopQrScan);
     $("scan-qr-button").addEventListener("click", async () => {
+      const appTab = reserveAppTab();
       if (!("BarcodeDetector" in window) || !navigator.mediaDevices?.getUserMedia) {
+        if (appTab && !currentExternalApp) { appTab.close(); externalAppTab = null; }
         $("error").textContent = "QR scanning is unavailable in this browser. Paste the copied pairing info instead, or open this page in Chrome.";
         return;
       }
@@ -555,6 +560,7 @@
         scanFrame();
       } catch (error) {
         stopQrScan();
+        if (appTab && !currentExternalApp && !externalAppTab?.closed) { appTab.close(); externalAppTab = null; }
         $("error").textContent = error.name === "NotAllowedError"
           ? "Camera access was blocked. Allow camera access for this page, or paste the pairing info."
           : `Could not start QR scanning: ${error.message || "camera unavailable"}`;
