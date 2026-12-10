@@ -38,7 +38,7 @@
     .map-toolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 4px 10px; }
     #map-status, #route-summary { color:var(--muted); font-size:13px; }
     #map { height:clamp(280px,48vh,620px); min-height:280px; width:100%; overflow:hidden; border-radius:18px; background:#e8f1f7; z-index:1; }
-    .map-route-form { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; margin-top:10px; }
+    .map-route-form { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:8px; margin-top:10px; }
     .map-route-form button { min-height:46px; }
     #route-summary { min-height:20px; padding:8px 3px 0; }
     #spotify-view { gap:12px; }
@@ -91,6 +91,7 @@
     .camera-actions { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:14px; }
     #camera-message { color:var(--muted); font-size:13px; }
     @media (max-width:800px) { .screen { grid-template-rows:64px 1fr auto; } header,footer { padding:0 16px; } main,main.app-mode { grid-template-columns:1fr; gap:16px; padding:16px; align-content:start; } main.app-mode .assistant { min-height:320px; } .assistant { min-height:450px; padding:24px; } h1 { font-size:38px; } .subtitle { margin-bottom:10px; } .prompt { margin:14px 0; font-size:20px; } .card { padding:20px; } .feed { max-height:180px; } .app-panel { min-height:65vh; } footer { padding-top:12px; padding-bottom:12px; gap:12px; align-items:flex-start; flex-direction:column; } }
+    @media (max-width:800px) { .map-route-form { grid-template-columns:1fr 1fr; } .map-route-form input { grid-column:1 / -1; } }
     @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; scroll-behavior:auto !important; } }
   </style>
 </head>
@@ -107,7 +108,7 @@
         <p class="subtitle">Choose Maps or Spotify, or send a place from the phone remote. Navigation requests are repeated here for confirmation.</p>
         <div class="prompt" id="spoken-prompt">Connect the phone remote to sync requests and controls.</div>
         <div class="actions">
-          <button id="ask-button">Ask where to go</button>
+          <button id="ask-button" title="Speak a prompt to enter a destination from the paired phone">Request destination</button>
           <button id="confirm-button" class="primary" disabled>Confirm &amp; show route</button>
         </div>
         <div id="app-drawer" class="app-drawer visible" aria-label="IVI apps">
@@ -121,7 +122,7 @@
         <div id="maps-view" class="app-view" aria-label="Map">
           <div class="map-toolbar"><span id="map-status">Requesting current location…</span><button id="recenter-map" type="button">My location</button></div>
           <div id="map" role="application" aria-label="Map showing current location and route"></div>
-          <div class="map-route-form"><input id="map-destination" type="text" placeholder="Where do you want to go?" autocomplete="off"><button id="map-route-button" class="primary" type="button">Show route</button></div>
+          <div class="map-route-form"><input id="map-destination" type="text" placeholder="Where do you want to go?" autocomplete="off"><button id="map-route-button" class="primary" type="button">Show route here</button><button id="google-maps-button" type="button">Open in Google Maps</button></div>
           <div id="route-summary" aria-live="polite"></div>
         </div>
         <div id="spotify-view" class="app-view" aria-label="Spotify player">
@@ -178,6 +179,7 @@
     let locationWatchId = null;
     let activeApp = null;
     let routeInProgress = false;
+    let googleMapsTab = null;
     const say = (text) => {
       if (!("speechSynthesis" in window)) return;
       window.speechSynthesis.cancel();
@@ -430,6 +432,32 @@
       $("spoken-prompt").textContent = "Choose Maps or Spotify, or send a place from the phone remote.";
       $("app-drawer").classList.add("visible");
     };
+    const closeGoogleMapsTab = () => {
+      if (googleMapsTab && !googleMapsTab.closed) googleMapsTab.close();
+      googleMapsTab = null;
+    };
+    const openGoogleMapsNavigation = () => {
+      const destination = $("map-destination").value.trim() || pendingDestination;
+      if (!destination) {
+        $("route-summary").textContent = "Enter a destination first, then choose Open in Google Maps.";
+        return;
+      }
+      const url = new URL("https://www.google.com/maps/dir/");
+      url.searchParams.set("api", "1");
+      url.searchParams.set("destination", destination);
+      url.searchParams.set("travelmode", "driving");
+      url.searchParams.set("dir_action", "navigate");
+      if (currentPosition) url.searchParams.set("origin", `${currentPosition.latitude},${currentPosition.longitude}`);
+      const tab = window.open(url.toString(), "_blank");
+      if (!tab) {
+        $("route-summary").textContent = "The browser blocked Google Maps. Allow pop-ups for this IVI preview and try again.";
+        return;
+      }
+      try { tab.opener = null; } catch (_) { /* The navigation can still proceed if opener is protected. */ }
+      googleMapsTab = tab;
+      $("route-summary").textContent = "Google Maps directions opened. Turn-by-turn availability depends on the device and Maps app.";
+    };
+    $("google-maps-button").addEventListener("click", openGoogleMapsNavigation);
     const launchApp = (name, fromPhone = false) => {
       if (name === "maps") {
         if (pendingDestination && fromPhone) {
@@ -532,6 +560,7 @@
     const processControl = (action) => {
       const drawer = $("app-drawer");
       if (action === "home") {
+        closeGoogleMapsTab();
         pendingDestination = "";
         $("confirm-button").disabled = true;
         closeEmbeddedApp();
@@ -547,6 +576,7 @@
         $("spoken-prompt").textContent = "Use the phone’s directional buttons and Select to open an app.";
         document.querySelectorAll(".app-tile")[selectedApp]?.focus();
       } else if (action === "back") {
+        closeGoogleMapsTab();
         closeEmbeddedApp();
         drawer.classList.remove("visible");
         $("screen-mode").textContent = "HOME";
@@ -720,7 +750,7 @@
       }
     });
     $("ask-button").addEventListener("click", () => {
-      const prompt = "Where would you like to go today? Send a destination from your phone remote.";
+      const prompt = "Send the destination from your paired phone remote. I’ll show the route here for confirmation.";
       $("spoken-prompt").textContent = prompt;
       say(prompt);
     });
